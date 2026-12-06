@@ -772,6 +772,56 @@
   .tag-gold { background: rgba(245,176,65,0.18); color: var(--gold); }
   .tag-blue { background: rgba(59,130,246,0.18); color: #93c5fd; }
 
+
+  .toast-banner {
+    position: fixed;
+    bottom: 58px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: rgba(18, 23, 34, 0.96);
+    border: 1px solid var(--green);
+    color: #fff;
+    padding: 7px 14px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    z-index: 90;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.22s ease;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    white-space: nowrap;
+  }
+  .toast-banner.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .nb-filter-bar {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .nb-filter-bar select, .nb-filter-bar button {
+    font-size: 10px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    cursor: pointer;
+  }
+  .rr-chip {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 800;
+    background: rgba(59,130,246,0.2);
+    color: #93c5fd;
+    font-family: monospace;
+  }
+
 </style>
 </head>
 <body>
@@ -938,7 +988,7 @@
 
         <div class="notebook-card">
           <div class="notebook-header">
-            <span>✍️ จดแผนเข้าไม้ใหม่ (วาดเส้น Entry / SL / TP บนกราฟ)</span>
+            <span>✍️ จดแผนเข้าไม้ใหม่ <span class="rr-chip" id="nbRrChip">RR 1:2.0</span></span>
             <button class="mini-btn" id="fillCurrentPlanBtn" title="ดึงค่าจาก SMC Dashboard">ดึงค่า SMC</button>
           </div>
           <div class="notebook-form">
@@ -994,8 +1044,19 @@
         </div>
 
         <div class="sec-title" style="margin-top:2px;margin-bottom:4px">
-          <span>รายการสมุดเข้าไม้ที่บันทึกไว้ (<span id="nbCount">0</span>)</span>
-          <span style="font-size:10px;color:var(--text-muted)">คลิกเพื่อแสดงเส้นบนกราฟ</span>
+          <span>รายการสมุดเข้าไม้ (<span id="nbCount">0</span>)</span>
+          <button class="mini-btn go" id="exportNbCsvBtn" title="ดาวน์โหลดสมุดเข้าไม้เป็น CSV">⬇ Export CSV</button>
+        </div>
+        <div class="nb-filter-bar">
+          <select id="nbFilterPair" style="flex:1">
+            <option value="ALL">ทุกคู่เงิน</option>
+            <option value="CURRENT">เฉพาะคู่เงินปัจจุบัน</option>
+          </select>
+          <select id="nbFilterSide">
+            <option value="ALL">ทุกฝั่ง (BUY/SELL)</option>
+            <option value="BUY">เฉพาะ BUY</option>
+            <option value="SELL">เฉพาะ SELL</option>
+          </select>
         </div>
         <div class="notebook-list" id="notebookList"></div>
       </div>
@@ -1030,7 +1091,10 @@
     <button class="m-nav-btn" data-view="live">🌐 กราฟ API</button>
     <button class="m-nav-btn" data-view="sim">📓 สมุดเข้าไม้</button>
     <button class="m-nav-btn" data-view="orders">ออเดอร์</button>
+    <button class="m-nav-btn" data-view="guide">📖 คู่มือ</button>
+    <button class="m-nav-btn" data-view="gallery">🖼️ คลังภาพ</button>
   </div>
+  <div class="toast-banner" id="toastBanner"></div>
 </div>
 
 <script>
@@ -1240,6 +1304,7 @@
       }
       state.candles = store[state.pair][state.tf];
       fetchBrokerApiCandles(state.pair, state.tf, false);
+      connectLiveWebSocket(state.pair, state.tf);
     } else {
       if (!store[state.pair][state.tf]) {
         const liveRef = state.liveCandles[state.pair]?.[state.tf];
@@ -1248,6 +1313,7 @@
       }
       state.candles = store[state.pair][state.tf];
       prefillNotebookFields();
+    if (typeof updateNotebookRr === 'function') updateNotebookRr();
     }
   }
 
@@ -1881,6 +1947,7 @@
     });
     const modePrefix = state.mode === 'live' ? 'API-Live' : 'จำลอง';
     addLog(`[${modePrefix} • ${source}] เปิด ${side} ${state.pair} (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
+    showToast(`เปิดออเดอร์ ${side} ${state.pair} @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
     updateAccountUI();
     renderChart();
   }
@@ -1980,12 +2047,19 @@
 
   function renderNotebook() {
     const list = document.getElementById('notebookList');
-    document.getElementById('nbCount').textContent = state.notebook.length;
-    if (!state.notebook.length) {
-      list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:11px">ยังไม่มีรายการในสมุด กรอกแผนเข้าไม้ด้านบนแล้วกดบันทึก</div>';
+    const fPair = document.getElementById('nbFilterPair')?.value || 'ALL';
+    const fSide = document.getElementById('nbFilterSide')?.value || 'ALL';
+    const filtered = state.notebook.filter(item => {
+      if (fPair === 'CURRENT' && item.pair !== state.pair) return false;
+      if (fSide !== 'ALL' && item.side !== fSide) return false;
+      return true;
+    });
+    document.getElementById('nbCount').textContent = `${filtered.length}/${state.notebook.length}`;
+    if (!filtered.length) {
+      list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:11px">ไม่พบรายการสมุดตามตัวกรอง หรือยังไม่ได้บันทึกแผนเข้าไม้</div>';
       return;
     }
-    list.innerHTML = state.notebook.map(item => {
+    list.innerHTML = filtered.map(item => {
       const isSelected = state.activeNoteId === item.id;
       return `<div class="nb-entry ${item.side.toLowerCase()}" style="${isSelected ? 'box-shadow:0 0 0 1px var(--gold);' : ''}">
         <div class="nb-top">
@@ -2191,15 +2265,40 @@
 
   document.getElementById('syncApiBtn').addEventListener('click', () => {
     fetchBrokerApiCandles(state.pair, state.tf, false);
+      connectLiveWebSocket(state.pair, state.tf);
   });
 
   document.getElementById('brokerProvider').addEventListener('change', () => {
     fetchBrokerApiCandles(state.pair, state.tf, false);
+      connectLiveWebSocket(state.pair, state.tf);
   });
 
   // Notebook Actions
+  
+  document.getElementById('nbFilterPair')?.addEventListener('change', renderNotebook);
+  document.getElementById('nbFilterSide')?.addEventListener('change', renderNotebook);
+  document.getElementById('exportNbCsvBtn')?.addEventListener('click', () => {
+    if (!state.notebook.length) {
+      showToast('ยังไม่มีรายการในสมุดสำหรับส่งออก', 'var(--gold)');
+      return;
+    }
+    const header = ['Time', 'Pair', 'TF', 'Side', 'Setup', 'Entry', 'SL', 'TP', 'Lot', 'Note'];
+    const rows = state.notebook.map(n => [
+      n.createdAt, n.pair, n.tf, n.side, `"${(n.setup||'').replace(/"/g,'""')}"`,
+      n.entry, n.sl, n.tp, n.lot, `"${(n.note||'').replace(/"/g,'""')}"`
+    ].join(','));
+    const csv = '\uFEFF' + [header.join(','), ...rows].join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `PUROnGSMC_Notebook_${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    showToast('⬇ ส่งออกสมุดเข้าไม้เป็นไฟล์ CSV เรียบร้อย', 'var(--green)');
+  });
+
   document.getElementById('fillCurrentPlanBtn').addEventListener('click', () => {
     prefillNotebookFields();
+    if (typeof updateNotebookRr === 'function') updateNotebookRr();
     addLog('ดึงราคา Entry / SL / TP จากระบบ SMC ลงสมุดเข้าไม้แล้ว', 'var(--blue)');
   });
 
@@ -2237,6 +2336,7 @@
     renderNotebook();
     renderChart();
     addLog(`บันทึกรายการเข้าไม้ ${side} ${state.pair} (${setup}) ลงสมุดเรียบร้อย`, 'var(--gold)');
+    showToast(`💾 บันทึกแผน ${side} ${state.pair} ลงสมุดแล้ว`, 'var(--gold)');
   });
 
   document.getElementById('execNotebookBtn').addEventListener('click', () => {
@@ -2483,8 +2583,21 @@
 
   window.addEventListener('resize', renderChart);
 
+  
+  window._getLiveCandleArr = (p, t) => state.liveCandles[p]?.[t];
+  window._onWsTick = (p, t, closePrice) => {
+    PAIRS[p].base = closePrice;
+    if (state.mode === 'live' && state.pair === p && state.tf === t) {
+      state.candles = state.liveCandles[p][t];
+      updatePairStrip();
+      updateAccountUI();
+      renderChart();
+    }
+  };
+
   // Init
   ensureActiveCandles();
+  connectLiveWebSocket(state.pair, state.tf);
   updatePairStrip();
   renderNotebook();
   renderChart();
@@ -2807,6 +2920,167 @@
       openModal('galleryModal');
     }
   }, true);
+
+
+  // --- V4 UPGRADES: Toast, Live WebSocket Stream, Notebook RR/Filter/Export, Extended Gallery ---
+  let toastTimer = null;
+  function showToast(msg, borderColor = 'var(--green)') {
+    const el = document.getElementById('toastBanner');
+    if (!el) return;
+    el.textContent = msg;
+    el.style.borderColor = borderColor;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // Live WebSocket for Binance Real-Time Ticks (when in Live Mode)
+  let liveWs = null;
+  let wsKey = '';
+  const WS_PAIRS = {
+    'BTC/USD': 'btcusdt',
+    'ETH/USD': 'ethusdt',
+    'XAU/USD': 'paxgusdt',
+    'EUR/USD': 'eurusdt',
+    'GBP/USD': 'gbpusdt'
+  };
+  const WS_TFS = { 'M1': '1m', 'M5': '5m', 'M15': '15m', 'M30': '30m', 'H1': '1h', 'H4': '4h', 'D1': '1d' };
+
+  function connectLiveWebSocket(pairKey, tfKey) {
+    const sym = WS_PAIRS[pairKey];
+    const tf = WS_TFS[tfKey];
+    const nextKey = `${sym}_${tf}`;
+    if (!sym || !tf) {
+      if (liveWs) { try { liveWs.close(); } catch(e){} liveWs = null; wsKey = ''; }
+      return;
+    }
+    if (liveWs && wsKey === nextKey && liveWs.readyState <= 1) return;
+    if (liveWs) { try { liveWs.close(); } catch(e){} }
+
+    wsKey = nextKey;
+    try {
+      liveWs = new WebSocket(`wss://stream.binance.com:9443/ws/${sym}@kline_${tf}`);
+      liveWs.onopen = () => {
+        const badge = document.getElementById('apiBadge');
+        if (badge) { badge.textContent = 'WS LIVE'; badge.className = 'api-pill'; }
+      };
+      liveWs.onmessage = ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (!msg.k) return;
+          const k = msg.k;
+          const bar = {
+            time: Number(k.t),
+            open: parseFloat(k.o),
+            high: parseFloat(k.h),
+            low: parseFloat(k.l),
+            close: parseFloat(k.c)
+          };
+          const arr = window._getLiveCandleArr ? window._getLiveCandleArr(pairKey, tfKey) : null;
+          if (arr && arr.length) {
+            const last = arr[arr.length - 1];
+            if (last.time === bar.time) {
+              Object.assign(last, bar);
+            } else if (bar.time > last.time) {
+              arr.push(bar);
+              if (arr.length > 300) arr.shift();
+            }
+            if (window._onWsTick) window._onWsTick(pairKey, tfKey, bar.close);
+          }
+        } catch (err) {}
+      };
+    } catch (e) {}
+  }
+
+  // Live RR calculation in Notebook Form
+  function updateNotebookRr() {
+    const entry = parseFloat(document.getElementById('nbEntry')?.value);
+    const sl = parseFloat(document.getElementById('nbSL')?.value);
+    const tp = parseFloat(document.getElementById('nbTP')?.value);
+    const chip = document.getElementById('nbRrChip');
+    if (!chip) return;
+    if (isFinite(entry) && isFinite(sl) && isFinite(tp) && Math.abs(entry - sl) > 0) {
+      const rr = Math.abs(tp - entry) / Math.abs(entry - sl);
+      chip.textContent = `RR 1:${rr.toFixed(2)}`;
+      chip.style.color = rr >= 2 ? '#4ade80' : (rr >= 1 ? '#fde68a' : '#f87171');
+    } else {
+      chip.textContent = 'RR --';
+    }
+  }
+  ['nbEntry', 'nbSL', 'nbTP'].forEach(id => {
+    document.getElementById(id)?.addEventListener('input', updateNotebookRr);
+  });
+
+  // Mobile bottom nav support for Guide & Gallery
+  document.querySelectorAll('.m-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if (v === 'guide') openModal('guideModal');
+      else if (v === 'gallery') openModal('galleryModal');
+    });
+  });
+
+  // Extend Gallery with 3-Candle Patterns & SMC Entry/Exit Setups
+  const origRenderGalleryTab = renderGalleryTab;
+  renderGalleryTab = function(tab) {
+    origRenderGalleryTab(tab);
+    const el = document.getElementById('galleryContent');
+    if (tab === 'patterns') {
+      el.innerHTML += `<div class="gallery-grid" style="margin-top:12px">
+        <div class="info-card">
+          <span class="tag-pill tag-green">MORNING STAR (3 แท่ง)</span>
+          <h4>รุ่งอรุณกลับตัวขึ้น (Morning Star)</h4>
+          <div class="svg-box">
+            <svg width="200" height="130" viewBox="0 0 200 130">
+              <line x1="55" y1="22" x2="55" y2="92" stroke="#ff4757" stroke-width="2"/>
+              <rect x="44" y="28" width="22" height="56" fill="#ff4757" rx="2"/>
+              <line x1="100" y1="82" x2="100" y2="112" stroke="#f5b041" stroke-width="2"/>
+              <rect x="91" y="92" width="18" height="10" fill="#f5b041" rx="1"/>
+              <line x1="145" y1="24" x2="145" y2="96" stroke="#00c896" stroke-width="2"/>
+              <rect x="134" y="30" width="22" height="58" fill="#00c896" rx="2"/>
+            </svg>
+          </div>
+          <p>แท่งที่ 1 แดงยาว แท่งที่ 2 ตัวสั้นชะลอแรงขายบริเวณแนวรับ/POI และแท่งที่ 3 เขียวยาวปิดเกินครึ่งแท่งแรก ยืนยันกลับตัวขึ้น</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-red">EVENING STAR (3 แท่ง)</span>
+          <h4>พลบค่ำกลับตัวลง (Evening Star)</h4>
+          <div class="svg-box">
+            <svg width="200" height="130" viewBox="0 0 200 130">
+              <line x1="55" y1="34" x2="55" y2="104" stroke="#00c896" stroke-width="2"/>
+              <rect x="44" y="42" width="22" height="56" fill="#00c896" rx="2"/>
+              <line x1="100" y1="16" x2="100" y2="46" stroke="#f5b041" stroke-width="2"/>
+              <rect x="91" y="24" width="18" height="10" fill="#f5b041" rx="1"/>
+              <line x1="145" y1="30" x2="145" y2="106" stroke="#ff4757" stroke-width="2"/>
+              <rect x="134" y="38" width="22" height="60" fill="#ff4757" rx="2"/>
+            </svg>
+          </div>
+          <p>แท่งที่ 1 เขียวยาว แท่งที่ 2 ตัวสั้นชะลอแรงซื้อใกล้ Supply Zone และแท่งที่ 3 แดงยาวกดราคาลง ยืนยันจังหวะกลับตัวลง</p>
+        </div>
+      </div>`;
+    } else if (tab === 'entryexit') {
+      el.innerHTML += `<div class="gallery-grid" style="margin-top:12px">
+        <div class="info-card">
+          <span class="tag-pill tag-blue">SMC: CHOCH + FVG + POI</span>
+          <h4>สูตรเข้าไม้ SMC ครบเงื่อนไข (ChoCh + FVG)</h4>
+          <div class="svg-box">
+            <svg width="220" height="135" viewBox="0 0 220 135">
+              <line x1="25" y1="54" x2="135" y2="54" stroke="#f5b041" stroke-dasharray="3,2"/>
+              <text x="72" y="49" fill="#fde68a" font-size="9">Major ChoCh</text>
+              <rect x="95" y="66" width="105" height="18" fill="rgba(59,130,246,0.22)" stroke="#3b82f6"/>
+              <text x="196" y="78" fill="#93c5fd" font-size="8.5" text-anchor="end">FVG + POI Entry</text>
+              <line x1="95" y1="20" x2="205" y2="20" stroke="#00c896" stroke-width="1.6"/>
+              <text x="202" y="16" fill="#4ade80" font-size="8.5" text-anchor="end">TP Target</text>
+              <line x1="95" y1="112" x2="205" y2="112" stroke="#ff4757" stroke-width="1.6"/>
+              <text x="202" y="108" fill="#fda4af" font-size="8.5" text-anchor="end">SL ใต้ POI</text>
+              <polyline points="22,36 48,88 78,38 112,75 152,24" fill="none" stroke="#fff" stroke-width="1.8"/>
+            </svg>
+          </div>
+          <p>1) ราคาเบรกไฮเดิมเกิด <b>ChoCh</b> 2) ทิ้งช่องว่าง <b>FVG</b> และโซน <b>POI</b> 3) รอย่อเข้าในกล่อง FVG/POI วาง SL ใต้โซนและเล็งเป้า TP ด้านบน</p>
+        </div>
+      </div>`;
+    }
+  };
 
 </script>
 </body>
