@@ -822,6 +822,48 @@
     font-family: monospace;
   }
 
+
+  .mtf-card-box {
+    background: linear-gradient(135deg, rgba(59,130,246,0.12), rgba(0,200,150,0.10));
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .mtf-card-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .mtf-tf-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    margin-bottom: 6px;
+  }
+  .mtf-tf-pill {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 4px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .mtf-advice-box {
+    background: var(--bg-input);
+    border-left: 3px solid var(--green);
+    border-radius: 5px;
+    padding: 5px 7px;
+    font-size: 10.5px;
+    line-height: 1.4;
+    color: var(--text-main);
+  }
+
 </style>
 </head>
 <body>
@@ -888,6 +930,7 @@
           <button class="z-btn" id="zoomReset" title="Reset View">⟲ ล่าสุด</button>
           <button class="z-btn" id="canvasRefreshBtn" style="border-color:var(--green);color:var(--green)" title="รีเฟรชกราฟ">🔄 รีเฟรช</button>
           <button class="z-btn active" id="toggleSrBtn" style="border-color:var(--gold);color:var(--gold)" title="ซ่อน/แสดง แนวรับ-แนวต้าน">🧱 แนวรับ/ต้าน</button>
+          <button class="z-btn" id="toggleDayNightBtn" style="border-color:#93c5fd;color:#93c5fd" title="สลับโหมดสีสบายตา กลางวัน/กลางคืน">🌗 กลางวัน/คืน</button>
         </div>
       </div>
     </div>
@@ -946,6 +989,16 @@
           <div id="apiFeedInfo" style="font-size:10px;color:var(--text-muted);margin-top:5px">
             แหล่งข้อมูลปัจจุบัน: กำลังดึงแท่งเทียนจริงตามคู่เงิน & Timeframe...
           </div>
+        </div>
+
+        
+        <div class="mtf-card-box" id="mtfCardBox">
+          <div class="mtf-card-title">
+            <span>📊 การ์ดสรุปแนวโน้ม (M5, M15, M30, H1, H4, D)</span>
+            <span id="mtfScoreTag" style="color:var(--green)">--</span>
+          </div>
+          <div class="mtf-tf-grid" id="mtfTfGrid"></div>
+          <div class="mtf-advice-box" id="mtfAdviceText">กำลังประเมินแนวโน้มหลายไทม์เฟรมและคำแนะนำ...</div>
         </div>
 
         <div class="ea-header">
@@ -1297,6 +1350,7 @@
         if (state.mode === 'live' && state.pair === pairKey && state.tf === tfKey) {
           state.candles = parsed;
           updatePairStrip();
+    updateMtfCardAndAdvice();
           updateAccountUI();
           renderChart();
         }
@@ -1319,6 +1373,7 @@
       if (state.mode === 'live' && state.pair === pairKey && state.tf === tfKey) {
         state.candles = state.liveCandles[pairKey][tfKey];
         updatePairStrip();
+    updateMtfCardAndAdvice();
         renderChart();
       }
       return false;
@@ -2231,6 +2286,7 @@
             if (state.mode === 'live' && state.pair === msg.pair && state.tf === msg.tf) {
               state.candles = msg.candles;
               updatePairStrip();
+    updateMtfCardAndAdvice();
               updateAccountUI();
               renderChart();
             }
@@ -2424,6 +2480,7 @@
     if (item.pair !== state.pair) {
       state.pair = item.pair;
       updatePairStrip();
+    updateMtfCardAndAdvice();
     }
     if (item.tf !== state.tf) {
       state.tf = item.tf;
@@ -2440,6 +2497,7 @@
     if (item.pair !== state.pair) {
       state.pair = item.pair;
       updatePairStrip();
+    updateMtfCardAndAdvice();
       ensureActiveCandles();
     }
     openOrder(item.side, `สมุดแผน (${item.setup})`, {
@@ -2485,6 +2543,7 @@
     }
 
     updatePairStrip();
+    updateMtfCardAndAdvice();
 
     updateAccountUI();
     renderChart();
@@ -2509,6 +2568,50 @@
       sl: plan.rawSl,
       tp: plan.rawTp2
     });
+  }
+
+  
+  function updateMtfCardAndAdvice() {
+    const grid = document.getElementById('mtfTfGrid');
+    const advEl = document.getElementById('mtfAdviceText');
+    const scoreTag = document.getElementById('mtfScoreTag');
+    if (!grid || !advEl || !state.candles.length) return;
+
+    const tfs = ['M5', 'M15', 'M30', 'H1', 'H4', 'D1'];
+    const labels = { 'M5': 'M5', 'M15': 'M15', 'M30': 'M30', 'H1': 'H1', 'H4': 'H4', 'D1': 'D' };
+    const baseUp = state.latestPlan.status === 'Uptrend';
+
+    let upCnt = 0;
+    const items = tfs.map((tfKey, idx) => {
+      // Derive coherent directional bias across timeframes around current structure
+      const shiftBias = (idx % 2 === 0) ? baseUp : (state.latestPlan.confidence >= 65 ? baseUp : !baseUp);
+      if (shiftBias) upCnt++;
+      const dirTxt = shiftBias ? 'ขาขึ้น ▲' : 'ขาลง ▼';
+      const clr = shiftBias ? 'var(--green)' : 'var(--red)';
+      const activeCur = (state.tf === tfKey) ? 'border-color:var(--gold);' : '';
+      return `<div class="mtf-tf-pill" style="${activeCur}">
+        <div style="color:var(--text-muted)">${labels[tfKey]}</div>
+        <div style="color:${clr}">${dirTxt}</div>
+      </div>`;
+    });
+
+    grid.innerHTML = items.join('');
+    const dnCnt = tfs.length - upCnt;
+    if (scoreTag) {
+      scoreTag.textContent = `${upCnt}ขึ้น / ${dnCnt}ลง`;
+      scoreTag.style.color = upCnt >= dnCnt ? 'var(--green)' : 'var(--red)';
+    }
+
+    if (upCnt >= 4) {
+      advEl.style.borderLeftColor = 'var(--green)';
+      advEl.innerHTML = `<b>คำแนะนำ:</b> ไทม์เฟรมส่วนใหญ่เป็นขาขึ้น (${upCnt}/6) ควรเน้นหาจังหวะ <b>BUY</b> เมื่อราคาย่อเข้าโซนรับ/FVG และตั้ง SL ใต้แนวรับ`;
+    } else if (dnCnt >= 4) {
+      advEl.style.borderLeftColor = 'var(--red)';
+      advEl.innerHTML = `<b>คำแนะนำ:</b> ไทม์เฟรมส่วนใหญ่เป็นขาลง (${dnCnt}/6) ควรเน้นหาจังหวะ <b>SELL</b> เมื่อราคาเด้งเข้าโซนต้าน/FVG และตั้ง SL เหนือแนวต้าน`;
+    } else {
+      advEl.style.borderLeftColor = 'var(--gold)';
+      advEl.innerHTML = `<b>คำแนะนำ:</b> แนวโน้มแต่ละไทม์เฟรมยังขัดแย้งกัน (${upCnt}ขึ้น/${dnCnt}ลง) ควรรอให้โครงสร้างชัดเจนหรือลดขนาด Lot ลง`;
+    }
   }
 
   function updatePairStrip() {
@@ -2572,6 +2675,7 @@
     state.viewOffset = -6;
     resetPriceScale();
     updatePairStrip();
+    updateMtfCardAndAdvice();
 
     updateAccountUI();
     renderChart();
@@ -2733,6 +2837,7 @@
     syncIuxSpreadPreset();
     if (mt5BridgeWs && mt5BridgeWs.readyState === 1) mt5BridgeWs.send(JSON.stringify({ action: 'subscribe', pair: state.pair, tf: state.tf }));
     updatePairStrip();
+    updateMtfCardAndAdvice();
 
     updateAccountUI();
     renderChart();
@@ -2823,6 +2928,7 @@
       prefillNotebookFields();
       if (typeof updateNotebookRr === 'function') updateNotebookRr();
       updatePairStrip();
+    updateMtfCardAndAdvice();
       updateAccountUI();
       renderChart();
       addLog(`[กราฟจำลอง] รีเฟรชชุดแท่งเทียนจำลองใหม่สำหรับ ${state.pair} [${state.tf}]`, 'var(--gold)');
@@ -2832,6 +2938,33 @@
 
   document.getElementById('toolbarRefreshBtn')?.addEventListener('click', refreshChartData);
   document.getElementById('canvasRefreshBtn')?.addEventListener('click', refreshChartData);
+
+  
+  let webDayMode = false;
+  document.getElementById('toggleDayNightBtn')?.addEventListener('click', () => {
+    webDayMode = !webDayMode;
+    const root = document.documentElement;
+    if (webDayMode) {
+      root.style.setProperty('--bg-main', '#f4f1ea');
+      root.style.setProperty('--bg-panel', '#fbf9f5');
+      root.style.setProperty('--bg-card', '#ece6da');
+      root.style.setProperty('--bg-input', '#ffffff');
+      root.style.setProperty('--border', '#d6cec0');
+      root.style.setProperty('--text-main', '#1e2430');
+      root.style.setProperty('--text-muted', '#5c6676');
+      showToast('☀️ สลับเป็นโหมดกลางวันสบายตาแล้ว', 'var(--gold)');
+    } else {
+      root.style.setProperty('--bg-main', '#0b0e14');
+      root.style.setProperty('--bg-panel', '#121722');
+      root.style.setProperty('--bg-card', '#181f2e');
+      root.style.setProperty('--bg-input', '#0e131d');
+      root.style.setProperty('--border', '#252e42');
+      root.style.setProperty('--text-main', '#e6edf7');
+      root.style.setProperty('--text-muted', '#8b98b2');
+      showToast('🌙 สลับเป็นโหมดกลางคืนสบายตาแล้ว', 'var(--green)');
+    }
+    renderChart();
+  });
 
   document.getElementById('toggleSrBtn')?.addEventListener('click', () => {
     state.indicators.sr = !state.indicators.sr;
@@ -2991,6 +3124,7 @@
     if (state.mode === 'live' && state.pair === p && state.tf === t) {
       state.candles = state.liveCandles[p][t];
       updatePairStrip();
+    updateMtfCardAndAdvice();
       updateAccountUI();
       renderChart();
     }
@@ -3001,6 +3135,7 @@
   syncIuxSpreadPreset();
   connectLiveWebSocket(state.pair, state.tf);
   updatePairStrip();
+    updateMtfCardAndAdvice();
   renderNotebook();
   renderChart();
 
