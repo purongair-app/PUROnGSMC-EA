@@ -661,7 +661,14 @@
     .workspace.show-sim-panel .chart-area { display: none; }
     .workspace.show-sim-panel .sidebar { display: flex; }
     .workspace.show-sim-panel .sec-live,
-    .workspace.show-sim-panel .sec-orders { display: none; }
+    .workspace.show-sim-panel .sec-orders,
+    .workspace.show-sim-panel .sec-scan { display: none; }
+
+    .workspace.show-scan-panel .chart-area { display: none; }
+    .workspace.show-scan-panel .sidebar { display: flex; }
+    .workspace.show-scan-panel .sec-live,
+    .workspace.show-scan-panel .sec-sim,
+    .workspace.show-scan-panel .sec-orders { display: none; }
 
     .workspace.show-orders .chart-area { display: none; }
     .workspace.show-orders .sidebar { display: flex; }
@@ -866,10 +873,12 @@
 
   .pattern-alert-box {
     position: absolute;
-    top: 44px;
-    right: 92px;
+    bottom: 64px;
+    left: 10px;
+    top: auto;
+    right: auto;
     z-index: 6;
-    max-width: 280px;
+    max-width: 270px;
     background: rgba(18, 23, 34, 0.94);
     border: 1px solid rgba(0, 200, 150, 0.55);
     border-left: 4px solid var(--green);
@@ -907,12 +916,84 @@
   @media (max-width: 768px) {
     .pattern-alert-box {
       top: auto;
-      bottom: 64px;
-      right: 68px;
+      bottom: 42px;
+      left: 6px;
+      right: auto;
       max-width: 220px;
       font-size: 10px;
     }
   }
+
+  /* Responsive UI & Scanner Page Additions (Preserving all original styles) */
+  .scanner-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .scanner-panel.active {
+    display: flex;
+  }
+  .scan-summary-card {
+    background: linear-gradient(135deg, rgba(59,130,246,0.14), rgba(0,200,150,0.12));
+    border: 1px solid rgba(59,130,246,0.45);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .scan-result-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  .scan-item-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--blue);
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+  .scan-item-card.bull { border-left-color: var(--green); }
+  .scan-item-card.rev { border-left-color: var(--gold); }
+  .scan-item-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+  .scan-item-meta {
+    font-family: monospace;
+    font-size: 10px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .replay-ctrl-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+  @media (min-width: 769px) and (max-width: 1180px) {
+    .sidebar { width: 310px; }
+    .menu-btn { padding: 5px 8px; font-size: 11px; }
+    .pair-btn { padding: 3px 7px; font-size: 11px; }
+  }
+  @media (max-width: 768px) {
+    .topbar { padding: 5px 8px; gap: 6px; }
+    .brand { font-size: 13px; }
+    .toolbar { padding: 4px 8px; gap: 4px; }
+    .zoom-controls { bottom: 10px; left: 6px; flex-wrap: wrap; max-width: calc(100% - 70px); }
+    .z-btn { height: 25px; padding: 0 6px; font-size: 10px; }
+    .workspace.show-scan-panel .chart-area { display: none; }
+    .workspace.show-scan-panel .sidebar { display: flex; }
+    .workspace.show-scan-panel .sec-live,
+    .workspace.show-scan-panel .sec-sim,
+    .workspace.show-scan-panel .sec-orders { display: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -928,6 +1009,7 @@
     <div class="main-menu" id="mainMenu">
       <button class="menu-btn active" data-mode="live"><span class="dot-live"></span> กราฟปัจจุบัน (Broker API)</button>
       <button class="menu-btn" data-mode="sim">📓 กราฟจำลอง (สมุดเข้าไม้)</button>
+      <button class="menu-btn" data-mode="scan">🧭 สแกนกราฟ & ตีเส้น EA</button>
       <button class="menu-btn" data-mode="guide">📖 คู่มือ & วิธีทำงาน</button>
       <button class="menu-btn" data-mode="gallery">🖼️ คลังรูปภาพ</button>
     </div>
@@ -1173,7 +1255,8 @@
         <div class="field">
           <label>ตัวควบคุมกราฟจำลอง (Bar Replay ฝึกเดินกราฟทดสอบแผน)</label>
           <div class="replay-bar">
-            <button class="rep-btn warn" id="stepBarBtn">⏭ เดินกราฟ +1 แท่ง</button>
+            <button class="rep-btn" id="stepBackBtn" title="ย้อนกลับ 1 แท่ง">⏮ ย้อนกลับ</button>
+            <button class="rep-btn warn" id="stepBarBtn">⏭ เดินหน้า +1</button>
             <button class="rep-btn primary" id="playPauseBtn">▶ เล่นกราฟจำลอง</button>
           </div>
         </div>
@@ -1196,7 +1279,38 @@
         <div class="notebook-list" id="notebookList"></div>
       </div>
 
-      <!-- Manual Trade -->
+
+      <!-- MENU: PATTERN SCANNER & EA AUTO DRAW PAGE -->
+      <div class="sec sec-scan scanner-panel" id="scanSection">
+        <div class="sec-title">
+          <span>🧭 ระบบสแกนกราฟ & ตีเส้น EA อัตโนมัติ</span>
+          <button class="mini-btn go" id="runScanNowBtn">🔍 สแกนใหม่</button>
+        </div>
+
+        <div class="scan-summary-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-weight:800;font-size:12px;color:#fff">สรุปผลสแกนโครงสร้าง & รูปแบบ</span>
+            <span class="api-pill" id="scanStatusPill">AUTO SCAN</span>
+          </div>
+          <div style="font-size:10.5px;color:var(--text-muted)" id="scanSummaryText">
+            กำลังสแกนแท่งเทียนและคำนวณรูปแบบกราฟพร้อมแนวทาง Entry / SL / TP...
+          </div>
+          <div class="replay-ctrl-row">
+            <button class="mini-btn" id="scanPrevStepBtn">⏮ ย้อนหลัง</button>
+            <button class="mini-btn go" id="scanPlayToggleBtn">▶ วิ่งอัตโนมัติ</button>
+            <button class="mini-btn" id="scanNextStepBtn">⏭ เดินหน้า</button>
+            <button class="mini-btn" id="scanToggleLinesBtn">📐 ตีเส้น EA: เปิด</button>
+          </div>
+        </div>
+
+        <div class="sec-title" style="margin-top:2px;margin-bottom:2px">
+          <span>รูปแบบที่ตรวจพบ (<span id="scanFoundCount">0</span>)</span>
+          <span style="font-size:10px;color:var(--gold)">คลิกเพื่อโฟกัสเส้นบนกราฟ</span>
+        </div>
+        <div class="scan-result-list" id="scanResultList"></div>
+      </div>
+
+            <!-- Manual Trade -->
       <div class="sec sec-manual">
         <div class="sec-title">
           <span>ส่งคำสั่งด่วนตามราคาตลาด (Market Order)</span>
@@ -1225,6 +1339,7 @@
     <button class="m-nav-btn active" data-view="chart">กราฟ SMC</button>
     <button class="m-nav-btn" data-view="live">🌐 กราฟ API</button>
     <button class="m-nav-btn" data-view="sim">📓 สมุดเข้าไม้</button>
+    <button class="m-nav-btn" data-view="scan">🧭 สแกน EA</button>
     <button class="m-nav-btn" data-view="orders">ออเดอร์</button>
     <button class="m-nav-btn" data-view="guide">📖 คู่มือ</button>
     <button class="m-nav-btn" data-view="gallery">🖼️ คลังภาพ</button>
@@ -4078,6 +4193,15 @@
     const dec = scale.dec ?? 2;
     const fmtP = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
+
+    const isMob = (wrapEl.getBoundingClientRect().width || 800) < 769;
+    const zoomEl = wrapEl.querySelector('.zoom-controls');
+    const zoomH = zoomEl ? (zoomEl.offsetHeight + 8) : 34;
+    alertBox.style.top = 'auto';
+    alertBox.style.right = 'auto';
+    alertBox.style.left = isMob ? '6px' : '10px';
+    alertBox.style.bottom = `${(isMob ? 10 : 28) + zoomH}px`;
+
     alertBox.style.display = 'block';
     alertBox.innerHTML = `
       <div class="pattern-alert-head">
@@ -4101,5 +4225,408 @@
   setInterval(renderPatternOverlay, 800);
 })();
 </script>
+
+<script>
+(() => {
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const speedStrip = document.getElementById('speedStrip');
+  const portTitle = document.getElementById('portTitle');
+  const modeIndicator = document.getElementById('modeIndicatorText');
+  const manualSec = document.querySelector('.sec-manual');
+  const ordersSec = document.querySelector('.sec-orders');
+  const alertBox = document.getElementById('patternAlertBox');
+  const chartEl = document.getElementById('chartCanvas');
+  const wrapEl = document.getElementById('canvasWrap');
+
+  let currentPage = 'live'; // 'live' | 'sim' | 'scan'
+  let eaDrawEnabled = true;
+  let selectedScanIdx = 0;
+  let simHistoryStack = [];
+
+  function setPanelVisibilityForPage(page) {
+    currentPage = page;
+    if (liveSec) liveSec.style.display = (page === 'live') ? 'block' : 'none';
+    if (simSec) simSec.classList.toggle('active', page === 'sim');
+    if (scanSec) scanSec.classList.toggle('active', page === 'scan');
+    if (speedStrip) speedStrip.style.display = (page === 'sim') ? 'flex' : 'none';
+
+    // Keep right sidebar strictly focused on what belongs to each page to avoid confusion
+    if (manualSec) manualSec.style.display = (page === 'live' || page === 'sim') ? 'block' : 'none';
+    if (ordersSec) ordersSec.style.display = (page === 'live' || page === 'sim') ? 'block' : 'none';
+
+    if (portTitle) {
+      if (page === 'live') portTitle.textContent = 'พอร์ตกราฟสด (Broker API)';
+      else if (page === 'sim') portTitle.textContent = 'พอร์ตกราฟจำลอง & สมุดเข้าไม้';
+      else portTitle.textContent = 'ระบบสแกนกราฟ & ตีเส้น EA';
+    }
+    if (modeIndicator) {
+      if (page === 'live') modeIndicator.textContent = 'โหมด: กราฟสด (Broker API)';
+      else if (page === 'sim') modeIndicator.textContent = 'โหมด: กราฟจำลอง (สมุดเข้าไม้)';
+      else modeIndicator.textContent = 'โหมด: สแกนรูปแบบ & ตีเส้น EA';
+    }
+
+    document.querySelectorAll('#mainMenu .menu-btn').forEach(btn => {
+      const m = btn.dataset.mode;
+      if (m === 'live' || m === 'sim' || m === 'scan') {
+        btn.classList.toggle('active', m === page);
+      }
+    });
+
+    if (page !== 'live' && alertBox) {
+      alertBox.style.display = 'none';
+    }
+
+    if (page === 'scan') {
+      refreshScannerPage();
+    }
+  }
+
+  document.getElementById('mainMenu')?.addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    const m = btn.dataset.mode;
+    if (m === 'live' || m === 'sim' || m === 'scan') {
+      setPanelVisibilityForPage(m);
+    }
+  });
+
+  document.querySelectorAll('.m-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ws = document.getElementById('workspace');
+      ws?.classList.remove('show-scan-panel');
+      const v = btn.dataset.view;
+      if (v === 'scan') {
+        setPanelVisibilityForPage('scan');
+        ws?.classList.add('show-scan-panel');
+      } else if (v === 'live') {
+        setPanelVisibilityForPage('live');
+      } else if (v === 'sim') {
+        setPanelVisibilityForPage('sim');
+      }
+    });
+  });
+
+  // Backward step control for simulated chart (works alongside existing forward +1 & play/pause)
+  document.getElementById('stepBackBtn')?.addEventListener('click', () => {
+    const candles = window.__latestChartCandles;
+    if (!Array.isArray(candles) || candles.length <= 35) return;
+    const popped = candles.pop();
+    if (popped) simHistoryStack.push(popped);
+    const pauseBtn = Array.from(document.querySelectorAll('.speed-btn')).find(b => b.dataset.speed === '0');
+    pauseBtn?.click();
+    if (typeof showToast === 'function') showToast('⏮ ย้อนกราฟกลับ 1 แท่ง', 'var(--gold)');
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  function computeScannerCandidates(candles) {
+    if (!Array.isArray(candles) || candles.length < 25) return [];
+    const len = candles.length;
+    const highs = [];
+    const lows = [];
+    for (let i = 2; i < len - 2; i++) {
+      if (
+        candles[i].high >= candles[i - 1].high &&
+        candles[i].high >= candles[i - 2].high &&
+        candles[i].high > candles[i + 1].high &&
+        candles[i].high > candles[i + 2].high
+      ) {
+        highs.push({ idx: i, price: candles[i].high });
+      }
+      if (
+        candles[i].low <= candles[i - 1].low &&
+        candles[i].low <= candles[i - 2].low &&
+        candles[i].low < candles[i + 1].low &&
+        candles[i].low < candles[i + 2].low
+      ) {
+        lows.push({ idx: i, price: candles[i].low });
+      }
+    }
+
+    const last = candles[len - 1];
+    const items = [];
+    const h3 = highs.slice(-3);
+    const l3 = lows.slice(-3);
+
+    if (h3.length >= 2 && l3.length >= 2) {
+      const hDown = h3[h3.length - 1].price < h3[h3.length - 2].price;
+      const lDown = l3[l3.length - 1].price < l3[l3.length - 2].price;
+      if (hDown && lDown) {
+        const entry = h3[h3.length - 1].price;
+        const sl = Math.min(...l3.map(x => x.price));
+        const tp = entry + Math.max(1e-6, entry - sl) * 1.6;
+        items.push({
+          name: 'Falling Wedge',
+          kind: 'rev',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          entry, sl, tp,
+          lines: [
+            { x1: h3[0].idx, y1: h3[0].price, x2: len - 1, y2: h3[h3.length - 1].price, color: '#38bdf8' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#38bdf8' }
+          ],
+          note: 'ทะลุขอบบนของลิ่มขาลงขึ้นไป • SL ใต้จุดต่ำสุดล่าสุด'
+        });
+      }
+
+      const avgHigh = (h3[h3.length - 1].price + h3[h3.length - 2].price) / 2;
+      if (Math.abs(h3[h3.length - 1].price - h3[h3.length - 2].price) <= avgHigh * 0.009 && l3[l3.length - 1].price > l3[l3.length - 2].price) {
+        const entry = avgHigh;
+        const sl = l3[l3.length - 1].price;
+        const tp = entry + Math.max(1e-6, entry - sl);
+        items.push({
+          name: 'Ascending Triangle',
+          kind: 'bull',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          entry, sl, tp,
+          lines: [
+            { x1: h3[0].idx, y1: avgHigh, x2: len - 1, y2: avgHigh, color: '#00c896' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#f5b041' }
+          ],
+          note: 'ทะลุแนวต้านแนวนอนด้านบนขึ้นไป • SL ใต้แนวรับเอียงขึ้น'
+        });
+      }
+
+      if (h3[h3.length - 1].price < h3[h3.length - 2].price && l3[l3.length - 1].price > l3[l3.length - 2].price) {
+        const entry = h3[h3.length - 1].price;
+        const sl = l3[l3.length - 1].price;
+        const tp = entry + Math.max(1e-6, Math.abs(h3[0].price - l3[0].price)) * 0.75;
+        items.push({
+          name: 'Symmetrical Triangle',
+          kind: 'bull',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          entry, sl, tp,
+          lines: [
+            { x1: h3[0].idx, y1: h3[0].price, x2: len - 1, y2: h3[h3.length - 1].price, color: '#a855f7' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#a855f7' }
+          ],
+          note: 'รอ Breakout ยืนยันทิศทาง • SL ใต้ขอบล่างสามเหลี่ยม'
+        });
+      }
+    }
+
+    if (l3.length >= 2) {
+      const b1 = l3[l3.length - 2];
+      const b2 = l3[l3.length - 1];
+      if (Math.abs(b1.price - b2.price) <= Math.max(b1.price, b2.price) * 0.009) {
+        const midHigh = highs.find(h => h.idx > b1.idx && h.idx < b2.idx) || highs[highs.length - 1] || { price: last.high };
+        const entry = midHigh.price;
+        const sl = Math.min(b1.price, b2.price);
+        const tp = entry + Math.max(1e-6, entry - sl);
+        items.push({
+          name: 'Double Bottom',
+          kind: 'rev',
+          startIdx: b1.idx,
+          endIdx: len - 1,
+          entry, sl, tp,
+          lines: [
+            { x1: b1.idx, y1: b1.price, x2: b2.idx, y2: b2.price, color: '#00c896' },
+            { x1: b1.idx, y1: entry, x2: len - 1, y2: entry, color: '#f5b041' }
+          ],
+          note: 'ทะลุยอดตรงกลางตัว W ขึ้นไป • SL ใต้จุดต่ำสุดของ W'
+        });
+      }
+    }
+
+    if (l3.length >= 3 && l3[0].price < l3[1].price && l3[1].price < l3[2].price) {
+      const peak = highs[highs.length - 1] || { price: last.high };
+      const entry = peak.price;
+      const sl = l3[2].price;
+      const tp = entry + Math.max(1e-6, entry - sl) * 1.4;
+      items.push({
+        name: '3 Rising Valleys',
+        kind: 'bull',
+        startIdx: l3[0].idx,
+        endIdx: len - 1,
+        entry, sl, tp,
+        lines: [
+          { x1: l3[0].idx, y1: l3[0].price, x2: l3[1].idx, y2: l3[1].price, color: '#00c896' },
+          { x1: l3[1].idx, y1: l3[1].price, x2: l3[2].idx, y2: l3[2].price, color: '#00c896' }
+        ],
+        note: 'จุดต่ำสุด 3 รอบยกสูงขึ้น • SL ใต้ Valley ล่าสุด'
+      });
+    }
+
+    const poleStart = Math.max(0, len - 26);
+    const poleEnd = Math.max(poleStart + 3, len - 10);
+    const poleMove = candles[poleEnd].close - candles[poleStart].low;
+    if (poleMove > 0) {
+      const slice = candles.slice(poleEnd, len);
+      const fHigh = Math.max(...slice.map(c => c.high));
+      const fLow = Math.min(...slice.map(c => c.low));
+      const entry = fHigh;
+      const sl = fLow;
+      const tp = fLow + poleMove;
+      items.push({
+        name: 'Flag / Pennant',
+        kind: 'bull',
+        startIdx: poleEnd,
+        endIdx: len - 1,
+        entry, sl, tp,
+        lines: [
+          { x1: poleEnd, y1: candles[poleEnd].high, x2: len - 1, y2: fHigh, color: '#f5b041' },
+          { x1: poleEnd, y1: candles[poleEnd].low, x2: len - 1, y2: fLow, color: '#f5b041' }
+        ],
+        note: 'ทะลุขอบบนกรอบพักตัวขึ้นไป • SL ใต้ขอบล่าง'
+      });
+    }
+
+    return items;
+  }
+
+  function drawEaScannerLines() {
+    if (currentPage !== 'scan' || !eaDrawEnabled) return;
+    const candles = window.__latestChartCandles;
+    const scale = window.__latestChartScale;
+    if (!chartEl || !candles || !candles.length || !scale) return;
+
+    const list = computeScannerCandidates(candles);
+    if (!list.length) return;
+    const chosen = list[Math.min(selectedScanIdx, list.length - 1)] || list[0];
+
+    const sctx = chartEl.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    sctx.save();
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    chosen.lines.forEach(ln => {
+      sctx.strokeStyle = ln.color || '#38bdf8';
+      sctx.lineWidth = 2;
+      sctx.beginPath();
+      sctx.moveTo(scale.xOf(ln.x1), scale.yOf(ln.y1));
+      sctx.lineTo(scale.xOf(ln.x2), scale.yOf(ln.y2));
+      sctx.stroke();
+    });
+
+    const x0 = Math.max(0, scale.xOf(chosen.startIdx));
+    const drawGuide = (price, color, tag) => {
+      const y = scale.yOf(price);
+      sctx.save();
+      sctx.strokeStyle = color;
+      sctx.lineWidth = 1.4;
+      sctx.setLineDash([6, 4]);
+      sctx.beginPath();
+      sctx.moveTo(x0, y);
+      sctx.lineTo(scale.plotW, y);
+      sctx.stroke();
+      sctx.setLineDash([]);
+      sctx.font = 'bold 9.5px monospace';
+      sctx.fillStyle = color;
+      sctx.fillText(`EA ${tag}: ${Number(price).toFixed(scale.dec ?? 2)}`, Math.min(scale.plotW - 150, Math.max(8, x0 + 6)), y - 4);
+      sctx.restore();
+    };
+
+    drawGuide(chosen.entry, '#f5b041', 'ENTRY');
+    drawGuide(chosen.sl, '#ff4757', 'SL');
+    drawGuide(chosen.tp, '#00c896', 'TP');
+    sctx.restore();
+  }
+
+  function refreshScannerPage() {
+    const candles = window.__latestChartCandles;
+    const listEl = document.getElementById('scanResultList');
+    const countEl = document.getElementById('scanFoundCount');
+    const sumEl = document.getElementById('scanSummaryText');
+    if (!listEl || !candles || !candles.length) return;
+
+    const dec = window.__latestChartScale?.dec ?? 2;
+    const fmtP = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    const items = computeScannerCandidates(candles);
+
+    if (countEl) countEl.textContent = String(items.length);
+    if (sumEl) {
+      sumEl.textContent = items.length
+        ? `ตรวจพบ ${items.length} รูปแบบบนกราฟปัจจุบัน พร้อมเส้นแนวทาง Entry / SL / TP จากระบบสแกน EA`
+        : 'ยังไม่พบรูปแบบที่เข้าเงื่อนไขในรอบแท่งเทียนนี้ สามารถกดเดินหน้าหรือสแกนใหม่ได้';
+    }
+
+    if (!items.length) {
+      listEl.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:10px;font-size:11px">ไม่พบรูปแบบในชุดแท่งเทียนปัจจุบัน</div>';
+      return;
+    }
+
+    listEl.innerHTML = items.map((it, idx) => {
+      const active = idx === selectedScanIdx;
+      return `<div class="scan-item-card ${it.kind}" data-scan-idx="${idx}" style="cursor:pointer;${active ? 'box-shadow:0 0 0 1px var(--gold);' : ''}">
+        <div class="scan-item-top">
+          <span>${active ? '📍 ' : ''}${it.name}</span>
+          <span class="tag-pill ${it.kind === 'rev' ? 'tag-gold' : 'tag-green'}">${it.kind === 'rev' ? 'Reversal' : 'Continuation'}</span>
+        </div>
+        <div class="scan-item-meta">Entry: ${fmtP(it.entry)} | SL: ${fmtP(it.sl)} | TP: ${fmtP(it.tp)}</div>
+        <div style="color:var(--text-muted);font-size:10.5px">${it.note}</div>
+      </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.scan-item-card').forEach(card => {
+      card.addEventListener('click', () => {
+        selectedScanIdx = parseInt(card.dataset.scanIdx, 10) || 0;
+        refreshScannerPage();
+        drawEaScannerLines();
+      });
+    });
+
+    drawEaScannerLines();
+  }
+
+  let scanAutoTimer = null;
+  document.getElementById('runScanNowBtn')?.addEventListener('click', () => {
+    refreshScannerPage();
+    if (typeof showToast === 'function') showToast('🧭 สแกนรูปแบบและตีเส้น EA เรียบร้อย', 'var(--blue)');
+  });
+
+  document.getElementById('scanPrevStepBtn')?.addEventListener('click', () => {
+    document.getElementById('stepBackBtn')?.click();
+    setTimeout(refreshScannerPage, 60);
+  });
+
+  document.getElementById('scanNextStepBtn')?.addEventListener('click', () => {
+    document.getElementById('stepBarBtn')?.click();
+    setTimeout(refreshScannerPage, 60);
+  });
+
+  document.getElementById('scanPlayToggleBtn')?.addEventListener('click', e => {
+    const btn = e.currentTarget;
+    if (scanAutoTimer) {
+      clearInterval(scanAutoTimer);
+      scanAutoTimer = null;
+      btn.textContent = '▶ วิ่งอัตโนมัติ';
+    } else {
+      btn.textContent = '⏸ หยุดวิ่ง';
+      scanAutoTimer = setInterval(() => {
+        document.getElementById('stepBarBtn')?.click();
+        refreshScannerPage();
+      }, 1500);
+    }
+  });
+
+  document.getElementById('scanToggleLinesBtn')?.addEventListener('click', e => {
+    eaDrawEnabled = !eaDrawEnabled;
+    e.currentTarget.textContent = `📐 ตีเส้น EA: ${eaDrawEnabled ? 'เปิด' : 'ปิด'}`;
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  // Default to clean live mode panel on startup
+  setPanelVisibilityForPage('live');
+
+  const hudObs = new MutationObserver(() => {
+    if (currentPage !== 'live' && alertBox) alertBox.style.display = 'none';
+    if (currentPage === 'scan') {
+      refreshScannerPage();
+      drawEaScannerLines();
+    }
+  });
+  if (document.getElementById('ohlcHud')) {
+    hudObs.observe(document.getElementById('ohlcHud'), { childList: true, characterData: true, subtree: true });
+  }
+  setInterval(() => {
+    if (currentPage !== 'live' && alertBox) alertBox.style.display = 'none';
+    if (currentPage === 'scan') drawEaScannerLines();
+  }, 600);
+})();
+</script>
+
 </body>
 </html>
