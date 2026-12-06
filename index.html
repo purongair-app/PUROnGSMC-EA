@@ -1145,6 +1145,80 @@
     align-items: center;
   }
 
+
+  .mode-dd-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mode-dd-trigger {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mode-dd-trigger:hover {
+    border-color: var(--green);
+  }
+  .mode-dd-menu {
+    display: none;
+    position: fixed;
+    top: 44px;
+    left: 12px;
+    z-index: 120;
+    min-width: 270px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    flex-direction: column;
+    gap: 6px;
+  }
+  .mode-dd-menu.open {
+    display: flex;
+  }
+  .mode-dd-group-lbl {
+    font-size: 10px;
+    font-weight: 800;
+    color: var(--gold);
+    padding: 3px 8px 1px;
+    letter-spacing: 0.3px;
+  }
+  .mode-dd-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mode-dd-item:hover, .mode-dd-item.active {
+    border-color: var(--green);
+    background: rgba(0, 200, 150, 0.14);
+    color: #fff;
+  }
+  .mode-dd-sep {
+    height: 1px;
+    background: var(--border);
+    margin: 2px 0;
+  }
+
 </style>
 </head>
 <body>
@@ -5924,6 +5998,124 @@
   }
   setTimeout(recoverChartIfBlank, 400);
   setTimeout(recoverChartIfBlank, 1200);
+})();
+</script>
+
+
+<script>
+(() => {
+  const mainMenu = document.getElementById('mainMenu');
+  if (!mainMenu || document.getElementById('modeDropdownTrigger')) return;
+
+  const wrap = document.createElement('div');
+  wrap.className = 'mode-dd-wrap';
+  wrap.id = 'modeDropdownWrap';
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'mode-dd-trigger';
+  trigger.id = 'modeDropdownTrigger';
+  trigger.innerHTML = '▾ เมนูโหมด (ย่อ/ขยาย)';
+
+  const ddMenu = document.createElement('div');
+  ddMenu.className = 'mode-dd-menu';
+  ddMenu.id = 'modeDropdownMenu';
+
+  const groups = [
+    {
+      title: 'ชนิด: กราฟ & เทรด',
+      items: [
+        { mode: 'live', label: '🟢 กราฟปัจจุบัน (Broker API)' },
+        { mode: 'sim',  label: '📓 กราฟจำลอง (สมุดเข้าไม้)' }
+      ]
+    },
+    {
+      title: 'ชนิด: สแกนกราฟ & วิเคราะห์ EA',
+      items: [
+        { mode: 'scan',   label: '🧭 สแกนกราฟ & ตีเส้น EA' },
+        { mode: 'upload', label: '📷 อัปโหลดสแกนกราฟ' }
+      ]
+    },
+    {
+      title: 'ชนิด: คู่มือ & คลังความรู้',
+      items: [
+        { mode: 'guide',   label: '📖 คู่มือ & วิธีทำงาน' },
+        { mode: 'gallery', label: '🖼️ คลังรูปภาพ' }
+      ]
+    }
+  ];
+
+  function rebuildDropdownMenu() {
+    const activeMode = mainMenu.querySelector('.menu-btn.active')?.dataset?.mode || 'live';
+    const htmlParts = [];
+    groups.forEach((grp, gIdx) => {
+      if (gIdx > 0) htmlParts.push('<div class="mode-dd-sep"></div>');
+      htmlParts.push(`<div class="mode-dd-group-lbl">${grp.title}</div>`);
+      grp.items.forEach(it => {
+        const isAct = it.mode === activeMode;
+        htmlParts.push(
+          `<button type="button" class="mode-dd-item ${isAct ? 'active' : ''}" data-dd-mode="${it.mode}">` +
+          `<span>${it.label}</span>` +
+          `<span style="font-size:10px;color:var(--green)">${isAct ? '●' : ''}</span>` +
+          `</button>`
+        );
+      });
+    });
+    htmlParts.push('<div class="mode-dd-sep"></div>');
+    htmlParts.push('<button type="button" class="mode-dd-item" id="collapseMenuRowBtn"><span>⬆ ย่อแถบเมนูหลัก</span><span style="font-size:10px;color:var(--gold)">เก็บ</span></button>');
+    ddMenu.innerHTML = htmlParts.join('');
+  }
+
+  let menuRowCollapsed = false;
+  function setMenuRowCollapsed(collapsed) {
+    menuRowCollapsed = collapsed;
+    Array.from(mainMenu.children).forEach(ch => {
+      if (ch === wrap) return;
+      ch.style.display = collapsed ? 'none' : '';
+    });
+    trigger.innerHTML = collapsed ? '▸ เมนูโหมด (ขยาย)' : '▾ เมนูโหมด (ย่อ/เก็บ)';
+  }
+
+  trigger.addEventListener('click', e => {
+    e.stopPropagation();
+    const rect = trigger.getBoundingClientRect();
+    ddMenu.style.top = `${Math.round(rect.bottom + 6)}px`;
+    ddMenu.style.left = `${Math.max(8, Math.round(rect.left))}px`;
+    rebuildDropdownMenu();
+    ddMenu.classList.toggle('open');
+  });
+
+  ddMenu.addEventListener('click', e => {
+    const item = e.target.closest('[data-dd-mode]');
+    if (item) {
+      const targetMode = item.dataset.ddMode;
+      const origBtn = mainMenu.querySelector(`.menu-btn[data-mode="${targetMode}"]`);
+      if (origBtn) origBtn.click();
+      ddMenu.classList.remove('open');
+      setMenuRowCollapsed(true);
+      rebuildDropdownMenu();
+      return;
+    }
+    if (e.target.closest('#collapseMenuRowBtn')) {
+      ddMenu.classList.remove('open');
+      setMenuRowCollapsed(!menuRowCollapsed);
+    }
+  });
+
+  document.addEventListener('click', e => {
+    if (!wrap.contains(e.target) && !ddMenu.contains(e.target)) {
+      ddMenu.classList.remove('open');
+    }
+  });
+
+  mainMenu.addEventListener('click', () => {
+    setTimeout(rebuildDropdownMenu, 40);
+  });
+
+  wrap.appendChild(trigger);
+  document.body.appendChild(ddMenu);
+  mainMenu.insertBefore(wrap, mainMenu.firstChild);
+  rebuildDropdownMenu();
 })();
 </script>
 
