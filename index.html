@@ -866,7 +866,9 @@
     <button class="ind-btn" id="toolbarRefreshBtn" style="border-color:var(--green);color:var(--green);background:rgba(0,200,150,0.12);font-weight:800" title="รีเฟรชข้อมูลกราฟและรีเซ็ตมุมมอง">🔄 รีเฟรชกราฟ</button>
     <button class="ind-btn on" data-ind="ribbon">Trend Ribbon</button>
     <button class="ind-btn on" data-ind="smc">BOS / ChoCh</button>
-    <button class="ind-btn on" data-ind="poi">POI / Demand</button>
+    <button class="ind-btn on" data-ind="liq">Liquidity BSL/SSL</button>
+    <button class="ind-btn on" data-ind="ote">OTE / Prem-Disc</button>
+    <button class="ind-btn on" data-ind="poi">OB / POI</button>
     <button class="ind-btn on" data-ind="fvg">FVG</button>
     <button class="ind-btn on" data-ind="sr">S/R Zones</button>
     <button class="ind-btn on" data-ind="signals">BUY/SELL & TP</button>
@@ -913,17 +915,29 @@
           </div>
           <div class="form-grid">
             <div class="field full">
-              <label>เลือกผู้ให้บริการ API ของโบรกเกอร์ (Data Feed)</label>
+              <label>เลือกโบรกเกอร์ / Data Feed (รองรับ IUX Markets & MT5 Bridge)</label>
               <select id="brokerProvider">
                 <option value="binance">Binance Spot/Futures API (Crypto Real-Time)</option>
-                <option value="oanda">OANDA / TwelveData FX API (Gold & Forex)</option>
-                <option value="mt5_bridge">MT5 / Exness / XM WebSocket Bridge</option>
+                <option value="iux_std">IUX Markets (Standard / Standard+ Spread Preset)</option>
+                <option value="iux_raw">IUX Markets (Raw / Pro Low-Spread Preset)</option>
+                <option value="mt5_bridge">IUX MT5 Local WebSocket Bridge (ws://127.0.0.1:8765)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Spread โบรกเกอร์ (Points)</label>
+              <input type="number" id="brokerSpreadPts" value="18" step="1" min="0" title="ปรับค่า Spread ให้ตรงกับบัญชี IUX ของคุณ" />
+            </div>
+            <div class="field">
+              <label>ส่งคำสั่งจริงไป MT5 Bridge</label>
+              <select id="mt5ForwardToggle">
+                <option value="off">จำลองบนเว็บเท่านั้น</option>
+                <option value="on">ส่งเข้า MT5 Bridge ด้วย</option>
               </select>
             </div>
             <div class="field full">
-              <label>API Endpoint / Broker Server Token (ไม่บังคับ - ใช้ Public Feed ได้ทันที)</label>
+              <label>WebSocket Bridge URL / Broker Token</label>
               <div style="display:flex;gap:5px">
-                <input type="text" id="brokerApiKey" placeholder="เช่น wss://stream.binance.com หรือ API Key" style="flex:1" />
+                <input type="text" id="brokerApiKey" placeholder="ws://127.0.0.1:8765 (สำหรับเชื่อม IUX MT5)" style="flex:1" />
                 <button class="mini-btn go" id="syncApiBtn" style="padding:0 10px">ซิงก์กราฟ</button>
               </div>
             </div>
@@ -946,11 +960,25 @@
 
         <div class="form-grid">
           <div class="field full">
-            <label>กลยุทธ์บอท (EA Strategy)</label>
+            <label>กลยุทธ์บอท SMC ระดับสถาบัน (Global SMC / ICT EA Systems)</label>
             <select id="eaStrategy">
-              <option value="smc_pro">PUROnG SMC Pro (Ribbon + POI + Multi-TP)</option>
-              <option value="smc_fvg">SMC: ChoCh / BOS + FVG Entry</option>
-              <option value="sr_bounce">S/R & Demand/Supply Zone Bounce</option>
+              <option value="smc_master">🏆 SMC Master Confluence (Sweep + ChoCh + OB + FVG + OTE)</option>
+              <option value="ict_silver">⚡ ICT Silver Bullet (FVG + Liquidity Sweep + Killzone)</option>
+              <option value="ote_ob">🎯 Optimal Trade Entry (OTE 0.618-0.786 + Order Block)</option>
+              <option value="wyckoff_spring">🌊 Wyckoff Spring / UTAD + ChoCh Reversal</option>
+              <option value="smc_fvg">📐 BOS + Fair Value Gap (FVG Imbalance Fill)</option>
+              <option value="ribbon_mtf">📈 Trend Ribbon + Discount/Premium Filter</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Min Confluence (%)</label>
+            <input type="number" id="eaMinScore" value="70" step="5" min="40" max="95" title="คะแนนความแม่นยำขั้นต่ำที่บอทจะออกออเดอร์" />
+          </div>
+          <div class="field">
+            <label>โหมดจุดเข้า (Entry Mode)</label>
+            <select id="eaEntryMode">
+              <option value="ote_ob">แม่นยำ: ขอบ OB / OTE</option>
+              <option value="market">ทันที: ราคาตลาดปัจจุบัน</option>
             </select>
           </div>
           <div class="field">
@@ -1131,7 +1159,7 @@
     candles: [],
     apiStatus: 'connecting', // 'live' | 'fallback' | 'connecting'
     apiSourceLabel: 'Binance Public REST API',
-    indicators: { ribbon: true, smc: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true },
+    indicators: { ribbon: true, smc: true, liq: true, ote: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true },
     viewOffset: -6,
     candleWidth: 9,
     yZoom: 1.0,
@@ -1319,11 +1347,19 @@
     }
   }
 
+  function getCurrentSessionInfo() {
+    const utcH = new Date().getUTCHours();
+    if (utcH >= 7 && utcH < 11) return { name: 'London Killzone', active: true, bonus: 10 };
+    if (utcH >= 12 && utcH < 16) return { name: 'NY Killzone', active: true, bonus: 12 };
+    if (utcH >= 16 && utcH < 20) return { name: 'London Close', active: true, bonus: 6 };
+    return { name: 'Asian Range', active: false, bonus: 0 };
+  }
+
   function analyzeMarket(candles) {
     const len = candles.length;
     const vol = getTfVol();
     const ribbonLen = Math.max(5, parseInt(document.getElementById('eaRibbonLen').value) || 21);
-    const emaFast = [], emaSlow = [], upperBand = [], lowerBand = [];
+    const emaFast = [], emaSlow = [], upperBand = [], lowerBand = [], atrArr = [];
     const kF = 2 / (Math.max(5, Math.floor(ribbonLen * 0.6)) + 1);
     const kS = 2 / (ribbonLen + 1);
 
@@ -1331,7 +1367,15 @@
       const c = candles[i].close;
       emaFast[i] = i === 0 ? c : c * kF + emaFast[i - 1] * (1 - kF);
       emaSlow[i] = i === 0 ? c : c * kS + emaSlow[i - 1] * (1 - kS);
-      const spread = Math.abs(emaFast[i] - emaSlow[i]) * 1.8 + vol * 2.2;
+      const tr = i === 0
+        ? (candles[i].high - candles[i].low)
+        : Math.max(
+            candles[i].high - candles[i].low,
+            Math.abs(candles[i].high - candles[i - 1].close),
+            Math.abs(candles[i].low - candles[i - 1].close)
+          );
+      atrArr[i] = i === 0 ? tr : (atrArr[i - 1] * 13 + tr) / 14;
+      const spread = Math.abs(emaFast[i] - emaSlow[i]) * 1.65 + atrArr[i] * 1.35;
       upperBand[i] = Math.max(emaFast[i], emaSlow[i]) + spread;
       lowerBand[i] = Math.min(emaFast[i], emaSlow[i]) - spread;
     }
@@ -1347,7 +1391,9 @@
       }
     }
 
+    // BOS, ChoCh & Liquidity Sweeps (BSL / SSL Stop Hunts)
     const structures = [];
+    const sweeps = [];
     let lastHigh = null, lastLow = null, marketDir = 1;
     for (let i = 4; i < len; i++) {
       const sw = swings.find(s => s.idx === i - 3);
@@ -1355,8 +1401,17 @@
         if (sw.type === 'HIGH') lastHigh = sw;
         else lastLow = sw;
       }
-      const c = candles[i].close;
-      if (lastHigh && c > lastHigh.price && !lastHigh.broken) {
+      const bar = candles[i];
+      if (lastHigh && !lastHigh.swept && !lastHigh.broken && bar.high > lastHigh.price && bar.close < lastHigh.price) {
+        lastHigh.swept = true;
+        sweeps.push({ from: lastHigh.idx, to: i, price: lastHigh.price, label: 'BSL Sweep ⚡', dir: -1 });
+      }
+      if (lastLow && !lastLow.swept && !lastLow.broken && bar.low < lastLow.price && bar.close > lastLow.price) {
+        lastLow.swept = true;
+        sweeps.push({ from: lastLow.idx, to: i, price: lastLow.price, label: 'SSL Sweep ⚡', dir: 1 });
+      }
+
+      if (lastHigh && bar.close > lastHigh.price && !lastHigh.broken) {
         lastHigh.broken = true;
         const isFlip = marketDir === -1;
         const isMajor = (i - lastHigh.idx) > 14;
@@ -1367,7 +1422,7 @@
         });
         marketDir = 1;
       }
-      if (lastLow && c < lastLow.price && !lastLow.broken) {
+      if (lastLow && bar.close < lastLow.price && !lastLow.broken) {
         lastLow.broken = true;
         const isFlip = marketDir === 1;
         const isMajor = (i - lastLow.idx) > 14;
@@ -1380,29 +1435,113 @@
       }
     }
 
+    // FVG (Fair Value Gaps)
     const fvgs = [];
     for (let i = 2; i < len; i++) {
       if (candles[i].low > candles[i - 2].high) {
-        fvgs.push({ idx: i - 1, top: candles[i].low, bottom: candles[i - 2].high, dir: 1 });
+        const top = candles[i].low, bottom = candles[i - 2].high;
+        const mitigated = candles.slice(i + 1).some(x => x.low <= bottom);
+        fvgs.push({ idx: i - 1, top, bottom, dir: 1, mitigated });
       } else if (candles[i].high < candles[i - 2].low) {
-        fvgs.push({ idx: i - 1, top: candles[i - 2].low, bottom: candles[i].high, dir: -1 });
+        const top = candles[i - 2].low, bottom = candles[i].high;
+        const mitigated = candles.slice(i + 1).some(x => x.high >= top);
+        fvgs.push({ idx: i - 1, top, bottom, dir: -1, mitigated });
       }
     }
 
+    // Institutional Order Blocks (OB / POI)
     const pois = [];
-    for (let i = len - 110; i < len - 4; i++) {
+    for (let i = len - 110; i < len - 3; i++) {
       if (i < 2) continue;
       const body = Math.abs(candles[i + 1].close - candles[i + 1].open);
-      if (body > vol * 1.15) {
+      if (body > (atrArr[i] || vol) * 1.1) {
         const isBull = candles[i + 1].close > candles[i + 1].open;
-        pois.push({
-          idx: i,
-          top: Math.max(candles[i].open, candles[i].close, candles[i].high),
-          bottom: Math.min(candles[i].open, candles[i].close, candles[i].low),
-          dir: isBull ? 1 : -1
-        });
+        const top = Math.max(candles[i].open, candles[i].close, candles[i].high);
+        const bottom = Math.min(candles[i].open, candles[i].close, candles[i].low);
+        const mitigated = candles.slice(i + 2).some(x => isBull ? x.close < bottom : x.close > top);
+        pois.push({ idx: i, top, bottom, dir: isBull ? 1 : -1, mitigated });
       }
     }
+
+    // Dealing Range (Premium / Equilibrium 0.5 / Discount / OTE 0.618-0.786)
+    const recentSlice = candles.slice(Math.max(0, len - 65));
+    const rangeHigh = Math.max(...recentSlice.map(c => c.high));
+    const rangeLow = Math.min(...recentSlice.map(c => c.low));
+    const rangeSpan = Math.max(PAIRS[state.pair].point * 5, rangeHigh - rangeLow);
+    const eqPrice = (rangeHigh + rangeLow) / 2;
+    const isUp = emaFast[len - 1] >= emaSlow[len - 1];
+    const oteTop = isUp ? (rangeHigh - rangeSpan * 0.618) : (rangeLow + rangeSpan * 0.786);
+    const oteBottom = isUp ? (rangeHigh - rangeSpan * 0.786) : (rangeLow + rangeSpan * 0.618);
+    const dealingRange = { high: rangeHigh, low: rangeLow, eq: eqPrice, oteTop, oteBottom, isUp };
+
+    // Institutional Confluence Scoring (20-Year Multi-Factor Model)
+    const last = candles[len - 1];
+    const curAtr = atrArr[len - 1] || vol;
+    const dir = isUp ? 1 : -1;
+    let score = 35;
+    const reasons = [];
+
+    if ((isUp && last.close >= emaSlow[len - 1]) || (!isUp && last.close <= emaSlow[len - 1])) {
+      score += 15;
+      reasons.push('Ribbon Trend');
+    }
+    const recentStruct = structures.slice(-3).find(s => s.dir === dir);
+    if (recentStruct) {
+      score += 15;
+      reasons.push(recentStruct.label);
+    }
+    const recentSweep = sweeps.slice(-2).find(s => s.dir === dir);
+    if (recentSweep) {
+      score += 15;
+      reasons.push(recentSweep.label.replace(' ⚡', ''));
+    }
+    const inDiscount = last.close <= eqPrice;
+    const inPremium = last.close >= eqPrice;
+    const inOte = last.close <= Math.max(oteTop, oteBottom) && last.close >= Math.min(oteTop, oteBottom);
+    if ((isUp && inDiscount) || (!isUp && inPremium)) {
+      score += inOte ? 15 : 10;
+      reasons.push(inOte ? 'OTE 0.618-0.786' : (isUp ? 'Discount Zone' : 'Premium Zone'));
+    }
+    const activeOb = [...pois].reverse().find(p => p.dir === dir && !p.mitigated);
+    const activeFvg = [...fvgs].reverse().find(f => f.dir === dir && !f.mitigated);
+    if (activeOb || activeFvg) {
+      score += 12;
+      if (activeOb) reasons.push('Unmitigated OB');
+      if (activeFvg) reasons.push('FVG Gap');
+    }
+    const session = getCurrentSessionInfo();
+    score = Math.min(98, score + session.bonus);
+
+    // Precision Institutional Entry Price Calculation
+    const entryMode = document.getElementById('eaEntryMode')?.value || 'ote_ob';
+    let optimalEntry = last.close;
+    let entryTypeLabel = 'Market';
+    if (entryMode === 'ote_ob') {
+      if (isUp && activeOb && Math.abs(last.close - activeOb.top) <= curAtr * 3.0) {
+        optimalEntry = Math.min(last.close, activeOb.top);
+        entryTypeLabel = 'OB Limit';
+      } else if (!isUp && activeOb && Math.abs(activeOb.bottom - last.close) <= curAtr * 3.0) {
+        optimalEntry = Math.max(last.close, activeOb.bottom);
+        entryTypeLabel = 'OB Limit';
+      } else if (activeFvg && Math.abs(last.close - (activeFvg.top + activeFvg.bottom) / 2) <= curAtr * 2.5) {
+        optimalEntry = (activeFvg.top + activeFvg.bottom) / 2;
+        entryTypeLabel = 'FVG 50%';
+      }
+    }
+
+    // Dynamic Structural + ATR Stop Loss & Multi-Tiered Risk:Reward TP1 (1.5R), TP2 (2.5R), TP3 (4.0R)
+    const userSlPts = parseFloat(document.getElementById('eaSL').value) || PAIRS[state.pair].sl;
+    const minSlDist = Math.max(userSlPts * PAIRS[state.pair].point, curAtr * 1.45);
+    let rawSl = isUp ? (optimalEntry - minSlDist) : (optimalEntry + minSlDist);
+    if (isUp && activeOb && activeOb.bottom < optimalEntry && (optimalEntry - activeOb.bottom) <= curAtr * 2.5) {
+      rawSl = activeOb.bottom - curAtr * 0.35;
+    } else if (!isUp && activeOb && activeOb.top > optimalEntry && (activeOb.top - optimalEntry) <= curAtr * 2.5) {
+      rawSl = activeOb.top + curAtr * 0.35;
+    }
+    const riskDist = Math.max(PAIRS[state.pair].point * 5, Math.abs(optimalEntry - rawSl));
+    const rawTp1 = isUp ? (optimalEntry + riskDist * 1.5) : (optimalEntry - riskDist * 1.5);
+    const rawTp2 = isUp ? (optimalEntry + riskDist * 2.5) : (optimalEntry - riskDist * 2.5);
+    const rawTp3 = isUp ? (optimalEntry + riskDist * 4.0) : (optimalEntry - riskDist * 4.0);
 
     const markers = [];
     let curTrend = emaFast[0] >= emaSlow[0] ? 1 : -1;
@@ -1412,7 +1551,9 @@
         markers.push({ idx: i, type: nextTrend === 1 ? 'FLIP_UP' : 'FLIP_DOWN', price: candles[i].close });
         curTrend = nextTrend;
       }
-      if (i % 14 === 0) {
+      const hadSweep = sweeps.some(s => s.to >= i - 3 && s.to <= i && s.dir === curTrend);
+      const hadStruct = structures.some(s => s.to === i && s.dir === curTrend);
+      if (hadSweep || hadStruct) {
         if (curTrend === 1) {
           markers.push({ idx: i, type: 'BUY', price: candles[i].low });
           if (i + 5 < len) markers.push({ idx: i + 5, type: 'TP', label: 'Tp1', price: candles[i + 5].high });
@@ -1422,56 +1563,41 @@
         }
       }
       const hitPoi = pois.find(p => p.dir === 1 && p.idx < i - 3 && candles[i].low <= p.top && candles[i].close >= p.bottom);
-      if (hitPoi && i % 6 === 0) {
+      if (hitPoi && i % 7 === 0) {
         markers.push({ idx: i, type: 'POI_B', price: candles[i].low });
       }
     }
 
-    const last = candles[len - 1];
-    const isUp = emaFast[len - 1] >= emaSlow[len - 1];
-    const slPts = parseFloat(document.getElementById('eaSL').value) || PAIRS[state.pair].sl;
-    const tpPts = parseFloat(document.getElementById('eaTP').value) || PAIRS[state.pair].tp;
-    const step = tpPts * PAIRS[state.pair].point;
-    const slDist = slPts * PAIRS[state.pair].point;
-
-    state.latestPlan = isUp
-      ? {
-          side: 'BUY',
-          rawEntry: last.close,
-          rawSl: last.close - slDist,
-          rawTp1: last.close + step,
-          rawTp2: last.close + step * 2,
-          rawTp3: last.close + step * 3,
-          rawTp: last.close + step * 2,
-          entry: fmt(last.close),
-          tp1: fmt(last.close + step),
-          tp2: fmt(last.close + step * 2),
-          tp3: fmt(last.close + step * 3),
-          sl: fmt(last.close - slDist),
-          status: 'Uptrend'
-        }
-      : {
-          side: 'SELL',
-          rawEntry: last.close,
-          rawSl: last.close + slDist,
-          rawTp1: last.close - step,
-          rawTp2: last.close - step * 2,
-          rawTp3: last.close - step * 3,
-          rawTp: last.close - step * 2,
-          entry: fmt(last.close),
-          tp1: fmt(last.close - step),
-          tp2: fmt(last.close - step * 2),
-          tp3: fmt(last.close - step * 3),
-          sl: fmt(last.close + slDist),
-          status: 'Downtrend'
-        };
+    state.latestPlan = {
+      side: isUp ? 'BUY' : 'SELL',
+      rawEntry: optimalEntry,
+      rawSl: rawSl,
+      rawTp1: rawTp1,
+      rawTp2: rawTp2,
+      rawTp3: rawTp3,
+      rawTp: rawTp2,
+      entry: fmt(optimalEntry),
+      tp1: fmt(rawTp1),
+      tp2: fmt(rawTp2),
+      tp3: fmt(rawTp3),
+      sl: fmt(rawSl),
+      status: isUp ? 'Uptrend' : 'Downtrend',
+      confidence: score,
+      entryType: entryTypeLabel,
+      sessionName: session.name,
+      zonePos: inOte ? 'OTE 0.618-0.786' : (inDiscount ? 'Discount (<50%)' : 'Premium (>50%)'),
+      reasons: reasons
+    };
 
     const badge = document.getElementById('trendBadge');
-    badge.textContent = `${state.tf} • ${state.latestPlan.status}`;
+    badge.textContent = `${state.tf} • ${state.latestPlan.status} (${score}%)`;
     badge.style.background = isUp ? 'var(--green-dim)' : 'var(--red-dim)';
     badge.style.color = isUp ? 'var(--green)' : 'var(--red)';
 
-    return { emaFast, emaSlow, upperBand, lowerBand, swings, structures, fvgs: fvgs.slice(-12), pois: pois.slice(-6), markers };
+    return {
+      emaFast, emaSlow, upperBand, lowerBand, swings, structures, sweeps: sweeps.slice(-8),
+      fvgs: fvgs.slice(-12), pois: pois.slice(-6), markers, dealingRange, curAtr
+    };
   }
 
   function getNicePriceTicks(minP, maxP, pairKey, targetCount = 22) {
@@ -1575,6 +1701,57 @@
       plotH * 0.55
     );
     ctx.restore();
+
+    // Premium / Equilibrium (0.50) / Discount & OTE (0.618 - 0.786) Zone
+    if (state.indicators.ote && analysis.dealingRange) {
+      const dr = analysis.dealingRange;
+      const yEq = yOf(dr.eq);
+      const yOteTop = yOf(dr.oteTop);
+      const yOteBot = yOf(dr.oteBottom);
+      ctx.save();
+      ctx.fillStyle = 'rgba(245, 176, 65, 0.10)';
+      ctx.fillRect(0, Math.min(yOteTop, yOteBot), plotW, Math.abs(yOteBot - yOteTop));
+      ctx.strokeStyle = 'rgba(245, 176, 65, 0.38)';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(0, yOteTop); ctx.lineTo(plotW, yOteTop);
+      ctx.moveTo(0, yOteBot); ctx.lineTo(plotW, yOteBot);
+      ctx.stroke();
+
+      if (yEq > 10 && yEq < plotH - 10) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.42)';
+        ctx.beginPath(); ctx.moveTo(0, yEq); ctx.lineTo(plotW, yEq); ctx.stroke();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = 'bold 8.5px monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('EQ 0.50 (Prem / Disc)', plotW - 6, yEq - 3);
+      }
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 8.5px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('OTE 0.618–0.786', plotW - 6, Math.min(yOteTop, yOteBot) - 3);
+      ctx.restore();
+    }
+
+    // Liquidity Sweeps (BSL / SSL Stop Hunts)
+    if (state.indicators.liq && analysis.sweeps) {
+      analysis.sweeps.forEach(sw => {
+        if (sw.to < startIdx || sw.from > endIdx) return;
+        const x1 = Math.max(0, xOf(sw.from));
+        const x2 = Math.min(plotW, xOf(sw.to));
+        const y = yOf(sw.price);
+        ctx.save();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([2, 3]);
+        ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 8.5px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(sw.label, (x1 + x2) / 2, sw.dir === -1 ? y - 4 : y + 10);
+        ctx.restore();
+      });
+    }
 
     // S/R Zones
     if (state.indicators.sr) {
@@ -1807,6 +1984,7 @@
         ctx.restore();
       };
 
+      drawTargetLevel(plan.rawEntry, '#f5b041', 'rgba(180, 110, 10, 0.92)', `⚡ ENTRY (${plan.entryType || 'OTE'})`, [3, 3]);
       drawTargetLevel(plan.rawTp1, '#00c896', 'rgba(0, 150, 110, 0.88)', `🎯 TP1 (${plan.side})`);
       drawTargetLevel(plan.rawTp2, '#3b82f6', 'rgba(37, 99, 235, 0.88)', `🎯 TP2`);
       drawTargetLevel(plan.rawTp3, '#a855f7', 'rgba(126, 34, 206, 0.88)', `🎯 TP3`);
@@ -1928,21 +2106,24 @@
       const plan = state.latestPlan;
       const isBuy = plan.side === 'BUY';
 
+      const confColor = (plan.confidence || 70) >= 75 ? '#4ade80' : '#fde68a';
       const rows = [
-        { k: 'Long-Buy', v: 'Value', bg: '#16a34a', fg: '#fff', bold: true },
+        { k: 'Long-Buy', v: isBuy ? (plan.entryType || 'OTE') : 'Wait', bg: '#16a34a', fg: '#fff', bold: true },
         { k: 'Entry', v: isBuy ? plan.entry : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
-        { k: 'TP1', v: isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
-        { k: 'TP2', v: isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
-        { k: 'TP3', v: isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP1 (1.5R)', v: isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP2 (2.5R)', v: isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
+        { k: 'TP3 (4.0R)', v: isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
         { k: 'SL', v: isBuy ? plan.sl : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
-        { k: 'Short-Sell', v: 'Value', bg: '#dc2626', fg: '#fff', bold: true },
+        { k: 'Short-Sell', v: !isBuy ? (plan.entryType || 'OTE') : 'Wait', bg: '#dc2626', fg: '#fff', bold: true },
         { k: 'Entry', v: !isBuy ? plan.entry : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
-        { k: 'TP1', v: !isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
-        { k: 'TP2', v: !isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
-        { k: 'TP3', v: !isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP1 (1.5R)', v: !isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP2 (2.5R)', v: !isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
+        { k: 'TP3 (4.0R)', v: !isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
         { k: 'SL', v: !isBuy ? plan.sl : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
+        { k: 'Confluence', v: `${plan.confidence || 75}%`, bg: '#1e3a8a', fg: confColor, bold: true },
+        { k: 'Zone', v: plan.zonePos || 'OTE', bg: '#0f172a', fg: '#fbbf24', bold: true },
         { k: 'Status', v: plan.status, bg: '#2563eb', vBg: isBuy ? '#16a34a' : '#dc2626', fg: '#fff', bold: true },
-        { k: 'System', v: state.mode === 'live' ? 'BROKER-API' : 'SIM-BOOK', bg: '#311042', fg: '#e9d5ff', bold: true }
+        { k: 'System', v: state.mode === 'live' ? 'SMC-PRO-20Y' : 'SIM-BOOK', bg: '#311042', fg: '#e9d5ff', bold: true }
       ];
 
       rows.forEach((r, idx) => {
@@ -1993,6 +2174,81 @@
       `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>`;
   }
 
+
+  // --- IUX Markets Spread Presets & MT5 WebSocket Bridge Support ---
+  const IUX_SPREAD_PTS = {
+    iux_std: { 'BTC/USD': 180, 'ETH/USD': 35, 'XAU/USD': 22, 'EUR/USD': 14, 'GBP/USD': 16, 'USD/JPY': 15 },
+    iux_raw: { 'BTC/USD': 80,  'ETH/USD': 15, 'XAU/USD': 8,  'EUR/USD': 2,  'GBP/USD': 3,  'USD/JPY': 3  }
+  };
+
+  function getCustomSpreadPrice(pairKey) {
+    const cfg = PAIRS[pairKey];
+    const ptsInput = parseFloat(document.getElementById('brokerSpreadPts')?.value);
+    if (isFinite(ptsInput) && ptsInput >= 0) {
+      return ptsInput * cfg.point;
+    }
+    return cfg.spread;
+  }
+
+  function syncIuxSpreadPreset() {
+    const prov = document.getElementById('brokerProvider')?.value;
+    const spEl = document.getElementById('brokerSpreadPts');
+    if (!spEl) return;
+    if (IUX_SPREAD_PTS[prov] && IUX_SPREAD_PTS[prov][state.pair] !== undefined) {
+      spEl.value = IUX_SPREAD_PTS[prov][state.pair];
+    } else {
+      const cfg = PAIRS[state.pair];
+      spEl.value = Math.round(cfg.spread / cfg.point);
+    }
+  }
+
+  let mt5BridgeWs = null;
+  function connectMt5Bridge() {
+    const urlInput = document.getElementById('brokerApiKey')?.value.trim() || 'ws://127.0.0.1:8765';
+    if (mt5BridgeWs) { try { mt5BridgeWs.close(); } catch(e){} mt5BridgeWs = null; }
+    try {
+      mt5BridgeWs = new WebSocket(urlInput);
+      mt5BridgeWs.onopen = () => {
+        const badge = document.getElementById('apiBadge');
+        const infoEl = document.getElementById('apiFeedInfo');
+        if (badge) { badge.textContent = 'IUX MT5 LIVE'; badge.className = 'api-pill'; }
+        if (infoEl) infoEl.textContent = `เชื่อมต่อ IUX MT5 Bridge สำเร็จ (${urlInput})`;
+        mt5BridgeWs.send(JSON.stringify({ action: 'subscribe', pair: state.pair, tf: state.tf }));
+        showToast('🟢 เชื่อมต่อ IUX MT5 Bridge สำเร็จ', 'var(--green)');
+      };
+      mt5BridgeWs.onmessage = ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'candles' && Array.isArray(msg.candles) && msg.candles.length) {
+            if (!state.liveCandles[msg.pair]) state.liveCandles[msg.pair] = {};
+            state.liveCandles[msg.pair][msg.tf] = msg.candles;
+            PAIRS[msg.pair].base = msg.candles[msg.candles.length - 1].close;
+            if (typeof msg.spreadPoints === 'number' && document.getElementById('brokerSpreadPts')) {
+              document.getElementById('brokerSpreadPts').value = msg.spreadPoints;
+            }
+            if (state.mode === 'live' && state.pair === msg.pair && state.tf === msg.tf) {
+              state.candles = msg.candles;
+              updatePairStrip();
+              updateAccountUI();
+              renderChart();
+            }
+          } else if (msg.type === 'order_result') {
+            if (msg.ok) {
+              addLog(`[IUX MT5] ส่งออเดอร์จริงสำเร็จ Ticket #${msg.ticket} @ ${msg.price}`, 'var(--green)');
+              showToast(`✅ IUX MT5 เปิดออเดอร์จริง #${msg.ticket}`, 'var(--green)');
+            } else {
+              addLog(`[IUX MT5 Error] ${msg.error}`, 'var(--red)');
+              showToast(`❌ MT5 Error: ${msg.error}`, 'var(--red)');
+            }
+          }
+        } catch (err) {}
+      };
+      mt5BridgeWs.onerror = () => {
+        showToast('⚠️ ไม่พบ IUX MT5 Bridge (รัน iux_mt5_bridge.py ก่อน)', 'var(--gold)');
+      };
+    } catch (e) {}
+  }
+
   function openOrder(side, source = 'Manual', customOrder = null) {
     const acc = getAcc();
     const cfg = PAIRS[state.pair];
@@ -2001,7 +2257,8 @@
     const slPts = parseFloat(document.getElementById('eaSL').value) || cfg.sl;
     const tpPts = parseFloat(document.getElementById('eaTP').value) || cfg.tp;
 
-    const entry = customOrder?.entry || (side === 'BUY' ? last + cfg.spread : last);
+    const dynSpread = getCustomSpreadPrice(state.pair);
+    const entry = customOrder?.entry || (side === 'BUY' ? last + dynSpread : last);
     const sl = customOrder?.sl || (side === 'BUY' ? entry - slPts * cfg.point : entry + slPts * cfg.point);
     const tp = customOrder?.tp || (side === 'BUY' ? entry + tpPts * cfg.point * 2 : entry - tpPts * cfg.point * 2);
 
@@ -2018,6 +2275,16 @@
     const modePrefix = state.mode === 'live' ? 'API-Live' : 'จำลอง';
     addLog(`[${modePrefix} • ${source}] เปิด ${side} ${state.pair} (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
     showToast(`เปิดออเดอร์ ${side} ${state.pair} @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
+    if (state.mode === 'live' && document.getElementById('mt5ForwardToggle')?.value === 'on' && mt5BridgeWs && mt5BridgeWs.readyState === 1) {
+      mt5BridgeWs.send(JSON.stringify({
+        action: 'order',
+        pair: state.pair,
+        side: side,
+        lot: lot,
+        sl: sl,
+        tp: tp
+      }));
+    }
     updateAccountUI();
     renderChart();
   }
@@ -2038,6 +2305,7 @@
 
     const modePrefix = state.mode === 'live' ? 'API-Live' : 'จำลอง';
     addLog(`[${modePrefix}] ปิด ${p.side} (${reason}) กำไร/ขาดทุน: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`, pnl >= 0 ? 'var(--green)' : 'var(--red)');
+
     updateAccountUI();
     renderChart();
   }
@@ -2215,6 +2483,7 @@
     }
 
     updatePairStrip();
+
     updateAccountUI();
     renderChart();
   }
@@ -2226,12 +2495,18 @@
     if (acc.positions.length >= maxOrd) return;
     if (state.candles.length - state.lastSignalBar < 4) return;
 
-    const strat = document.getElementById('eaStrategy').value;
-    const isUp = state.latestPlan.status === 'Uptrend';
-    if (Math.random() < 0.32) {
-      state.lastSignalBar = state.candles.length;
-      openOrder(isUp ? 'BUY' : 'SELL', `PUROnGSMC-EA (${strat})`);
-    }
+    const plan = state.latestPlan;
+    const minScore = parseInt(document.getElementById('eaMinScore')?.value) || 70;
+    if ((plan.confidence || 0) < minScore) return;
+
+    const isUp = plan.status === 'Uptrend';
+    const reasonTag = (plan.reasons || []).slice(0, 3).join('+');
+    state.lastSignalBar = state.candles.length;
+    openOrder(isUp ? 'BUY' : 'SELL', `EA ${plan.confidence}% [${reasonTag}]`, {
+      entry: plan.rawEntry,
+      sl: plan.rawSl,
+      tp: plan.rawTp2
+    });
   }
 
   function updatePairStrip() {
@@ -2295,6 +2570,7 @@
     state.viewOffset = -6;
     resetPriceScale();
     updatePairStrip();
+
     updateAccountUI();
     renderChart();
   }
@@ -2323,6 +2599,8 @@
     state.viewOffset = -6;
     resetPriceScale();
     applyPairPreset(true);
+    syncIuxSpreadPreset();
+    if (mt5BridgeWs && mt5BridgeWs.readyState === 1) mt5BridgeWs.send(JSON.stringify({ action: 'subscribe', pair: state.pair, tf: state.tf }));
     renderChart();
   }
 
@@ -2339,8 +2617,15 @@
   });
 
   document.getElementById('brokerProvider').addEventListener('change', () => {
-    fetchBrokerApiCandles(state.pair, state.tf, false);
+    const prov = document.getElementById('brokerProvider').value;
+    syncIuxSpreadPreset();
+    if (prov === 'mt5_bridge') {
+      connectMt5Bridge();
+    } else {
+      if (mt5BridgeWs) { try { mt5BridgeWs.close(); } catch(e){} mt5BridgeWs = null; }
+      fetchBrokerApiCandles(state.pair, state.tf, false);
       connectLiveWebSocket(state.pair, state.tf);
+    }
   });
 
   // Notebook Actions
@@ -2443,7 +2728,10 @@
     state.viewOffset = -6;
     resetPriceScale();
     applyPairPreset(true);
+    syncIuxSpreadPreset();
+    if (mt5BridgeWs && mt5BridgeWs.readyState === 1) mt5BridgeWs.send(JSON.stringify({ action: 'subscribe', pair: state.pair, tf: state.tf }));
     updatePairStrip();
+
     updateAccountUI();
     renderChart();
   });
@@ -2698,6 +2986,7 @@
 
   // Init
   ensureActiveCandles();
+  syncIuxSpreadPreset();
   connectLiveWebSocket(state.pair, state.tf);
   updatePairStrip();
   renderNotebook();
@@ -2731,6 +3020,7 @@
       <button class="sub-tab" data-gtab="live">🌐 เมนูกราฟปัจจุบัน & บอท EA</button>
       <button class="sub-tab" data-gtab="sim">📓 เมนูกราฟจำลอง & สมุดเข้าไม้</button>
       <button class="sub-tab" data-gtab="chart">📊 การอ่านกราฟ & ปุ่มเครื่องมือ</button>
+      <button class="sub-tab" data-gtab="global_ea">🌍 รวมระบบ EA SMC ทั่วโลก (20-Yr Pro)</button>
     </div>
     <div id="guideContent"></div>
   </div>
@@ -2833,6 +3123,24 @@
             <li>กด <b>⏭ เดินกราฟ +1 แท่ง</b> เพื่อขยับทีละแท่งและดูปฏิกิริยาราคาใกล้โซน Entry/SL/TP</li>
             <li>หรือเลือกความเร็ว <b>1x / 2x / 5x</b> ด้านบนเพื่อจำลองการเดินของราคาต่อเนื่อง</li>
           </ul>
+        </div>
+      </div>`;
+    } else if (tab === 'global_ea') {
+      el.innerHTML = `<div class="guide-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-gold">1. ICT SILVER BULLET & OTE</span>
+          <h4>ICT Optimal Trade Entry (0.618–0.786)</h4>
+          <p>ระบบยอดนิยมจากนิวยอร์กและลอนดอน รอราคาเกิด <b>Liquidity Sweep</b> กวาด Stop Loss รายย่อย แล้วเกิด <b>ChoCh/BOS</b> จากนั้นดักเข้าออเดอร์เมื่อราคาย่อเข้าโซน <b>OTE (61.8%–78.6%)</b> หรือช่องว่าง <b>FVG</b> ในช่วง Killzone</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-green">2. INSTITUTIONAL ORDER BLOCK (OB)</span>
+          <h4>การเข้าไม้ที่ขอบ Order Block & Breaker</h4>
+          <p>แทนที่จะไล่ราคาตลาด (Market Chase) ระบบจะคำนวณขอบของแท่งเทียนสถาบัน (<b>Unmitigated OB</b>) วาง <b>⚡ ENTRY</b> ดักรอ และตั้ง <b>SL</b> เหนือ/ใต้ขอบ OB พร้อมเผื่อระยะผันผวนด้วย <b>ATR(14)</b></p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-blue">3. WYCKOFF SPRING / UTAD + CONFLUENCE</span>
+          <h4>การกรองสัญญาณหลอกด้วย Confluence %</h4>
+          <p>รวมเงื่อนไขโครงสร้าง 6 ข้อ (Ribbon Trend + BOS/ChoCh + BSL/SSL Sweep + Discount/Premium + OB/FVG + Killzone) เป็นคะแนน <b>Confluence %</b> โดยบอท EA จะเข้าไม้เฉพาะเมื่อคะแนนถึงเกณฑ์ <b>Min Confluence (%)</b> ที่กำหนด</p>
         </div>
       </div>`;
     } else {
