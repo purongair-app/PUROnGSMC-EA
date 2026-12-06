@@ -5875,5 +5875,35 @@
 })();
 </script>
 
+
+<script>
+(() => {
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const uploadSec = document.getElementById('uploadSection');
+  const alertBox = document.getElementById('patternAlertBox');
+
+  function cleanLiveChartView() {
+    const activeMode = document.querySelector('#mainMenu .menu-btn.active')?.dataset?.mode || 'live';
+    const isLive = (activeMode === 'live') && !(simSec && simSec.classList.contains('active'));
+
+    if (liveSec) {
+      // Remove any non-live / simulation / replay / EA remnants inside #liveSection
+      liveSec.querySelectorAll('.replay-bar, .sim-dedicated-settings, .ea-header, .preset-btn').forEach(el => el.remove());
+      liveSec.style.display = isLive ? 'block' : 'none';
+    }
+
+    if (!isLive && alertBox) {
+      alertBox.style.display = 'none';
+    }
+  }
+
+  cleanLiveChartView();
+  document.getElementById('mainMenu')?.addEventListener('click', () => setTimeout(cleanLiveChartView, 30));
+  setInterval(cleanLiveChartView, 500);
+})();
+</script>
+
 </body>
 </html>
