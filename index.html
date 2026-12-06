@@ -864,6 +864,55 @@
     color: var(--text-main);
   }
 
+  .pattern-alert-box {
+    position: absolute;
+    top: 44px;
+    right: 92px;
+    z-index: 6;
+    max-width: 280px;
+    background: rgba(18, 23, 34, 0.94);
+    border: 1px solid rgba(0, 200, 150, 0.55);
+    border-left: 4px solid var(--green);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 1.4;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    display: none;
+  }
+  .pattern-alert-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    color: #fff;
+    margin-bottom: 4px;
+  }
+  .pattern-alert-badge {
+    background: rgba(0, 200, 150, 0.18);
+    color: var(--green);
+    padding: 1px 6px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .pattern-alert-levels {
+    font-family: monospace;
+    font-size: 10.5px;
+    color: #fde68a;
+    margin-top: 4px;
+  }
+  @media (max-width: 768px) {
+    .pattern-alert-box {
+      top: auto;
+      bottom: 64px;
+      right: 68px;
+      max-width: 220px;
+      font-size: 10px;
+    }
+  }
 </style>
 </head>
 <body>
@@ -915,6 +964,7 @@
     <button class="ind-btn on" data-ind="sr">S/R Zones</button>
     <button class="ind-btn on" data-ind="signals">BUY/SELL & TP</button>
     <button class="ind-btn on" data-ind="dashboard">Dashboard</button>
+    <button class="ind-btn on" data-ind="patterns">Chart Patterns</button>
   </div>
 
   <!-- Main Workspace -->
@@ -923,6 +973,7 @@
       <div class="ohlc-hud" id="ohlcHud">กำลังเชื่อมต่อ Broker API...</div>
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="chartCanvas"></canvas>
+        <div class="pattern-alert-box" id="patternAlertBox"></div>
         <div class="zoom-controls">
           <button class="z-btn" id="zoomIn" title="Zoom In">+</button>
           <button class="z-btn" id="zoomOut" title="Zoom Out">-</button>
@@ -1213,7 +1264,7 @@
     candles: [],
     apiStatus: 'connecting', // 'live' | 'fallback' | 'connecting'
     apiSourceLabel: 'Binance Public REST API',
-    indicators: { ribbon: true, smc: true, liq: true, ote: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true, mtfBox: true },
+    indicators: { ribbon: true, smc: true, liq: true, ote: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true, mtfBox: true, patterns: true },
     viewOffset: -6,
     candleWidth: 9,
     yZoom: 1.0,
@@ -1733,6 +1784,8 @@
 
     const yOf = p => plotH - ((p - minP) / (maxP - minP)) * plotH;
     const xOf = idx => (idx - startIdxFloat + 0.5) * state.candleWidth;
+    window.__latestChartCandles = candles;
+    window.__latestChartScale = { xOf, yOf, plotW, plotH, dec: PAIRS[state.pair].dec };
 
     // Horizontal Grid
     const priceTicks = getNicePriceTicks(minP, maxP, state.pair, isMobile ? 18 : (isTablet ? 20 : 22));
@@ -3638,6 +3691,415 @@
     }
   };
 
+</script>
+<script>
+(() => {
+  const chartEl = document.getElementById('chartCanvas');
+  const wrapEl = document.getElementById('canvasWrap');
+  const alertBox = document.getElementById('patternAlertBox');
+  if (!chartEl || !wrapEl || !alertBox) return;
+
+  const PATTERN_INFO = {
+    'Flag': {
+      type: 'Continuation',
+      rule: 'ทะลุขอบบนของธงขึ้นไป',
+      slNote: 'ใต้ขอบล่างของธง',
+      desc: 'ย่อตัวในกรอบแคบเอียงลงหลังแรงขึ้น แรงขายอ่อนแอ'
+    },
+    'Pennant': {
+      type: 'Continuation',
+      rule: 'ทะลุด้านบนของสามเหลี่ยมแคบขึ้นไป',
+      slNote: 'ใต้จุดต่ำสุดของ Pennant',
+      desc: 'กรอบสามเหลี่ยมแคบลงเรื่อยๆ พักตัวแล้วไปต่อเร็ว'
+    },
+    'Cup & Handle': {
+      type: 'Continuation',
+      rule: 'ทะลุขอบบนของหูจับขึ้นไป',
+      slNote: 'ใต้จุดต่ำสุดของหูจับ',
+      desc: 'โค้งรูปตัว U แล้วพักย่อเป็นหูจับก่อนทะลุขึ้น'
+    },
+    'Ascending Scallop': {
+      type: 'Continuation',
+      rule: 'ทะลุจุดสูงสุดของฝั่งซ้ายขึ้นไป',
+      slNote: 'จุดต่ำสุดของโค้ง',
+      desc: 'โค้งคล้ายถ้วยฝั่งขวาสูงกว่าฝั่งซ้าย ทะลุขึ้นตรงๆ'
+    },
+    '3 Rising Valleys': {
+      type: 'Continuation',
+      rule: 'ทะลุจุดสูงสุดระหว่าง Valley ขึ้นไป',
+      slNote: 'ใต้ Valley ล่าสุด',
+      desc: 'จุดต่ำสุด 3 รอบยกสูงขึ้นเรื่อยๆ ผู้ซื้อคุมเกม'
+    },
+    'Measured Move Up': {
+      type: 'Continuation',
+      rule: 'วิ่งขึ้นรอบที่ 2 หลังพักตัว',
+      slNote: 'ใต้จุดพักตัวล่าสุด',
+      desc: 'ระยะขึ้นรอบ 2 ใกล้เคียงกับช่วงขึ้นรอบแรก'
+    },
+    'Ascending Triangle': {
+      type: 'Continuation',
+      rule: 'ทะลุแนวต้านแนวนอนด้านบนขึ้นไป',
+      slNote: 'ใต้เส้นแนวรับที่เอียงขึ้น',
+      desc: 'เพดานแนวนอนแต่ Low ยกสูงขึ้น บีบให้ทะลุขึ้น'
+    },
+    'Symmetrical Triangle': {
+      type: 'Continuation',
+      rule: 'ทะลุด้านบนของสามเหลี่ยมขึ้นไป',
+      slNote: 'ใต้เส้นล่างของสามเหลี่ยม',
+      desc: 'High กดลงและ Low ยกขึ้นบีบเข้าหากัน รอ Breakout'
+    },
+    'Double Bottom': {
+      type: 'Reversal',
+      rule: 'ทะลุยอดตรงกลางของตัว W ขึ้นไป',
+      slNote: 'ใต้จุดต่ำสุดของ W',
+      desc: 'ทดสอบแนวรับ 2 ครั้งไม่หลุด เตรียมกลับตัวขึ้น'
+    },
+    'Inverted Head & Shoulders': {
+      type: 'Reversal',
+      rule: 'ทะลุ Neckline ขึ้นไป',
+      slNote: 'ใต้ Right Shoulder',
+      desc: 'ฐานกลางลึกสุด ขวาตื้นกว่า แรงขายแผ่วลงชัดเจน'
+    },
+    'Falling Wedge': {
+      type: 'Reversal',
+      rule: 'ทะลุเส้นบนของลิ่มขาลงขึ้นไป',
+      slNote: 'ใต้จุดต่ำสุดล่าสุดของลิ่ม',
+      desc: 'มุมขาลงแคบลงเรื่อยๆ แรงกดลงอ่อนแรงเตรียมเด้ง'
+    }
+  };
+
+  function getSwings(candles) {
+    const highs = [];
+    const lows = [];
+    for (let i = 2; i < candles.length - 2; i++) {
+      if (
+        candles[i].high >= candles[i - 1].high &&
+        candles[i].high >= candles[i - 2].high &&
+        candles[i].high > candles[i + 1].high &&
+        candles[i].high > candles[i + 2].high
+      ) {
+        highs.push({ idx: i, price: candles[i].high });
+      }
+      if (
+        candles[i].low <= candles[i - 1].low &&
+        candles[i].low <= candles[i - 2].low &&
+        candles[i].low < candles[i + 1].low &&
+        candles[i].low < candles[i + 2].low
+      ) {
+        lows.push({ idx: i, price: candles[i].low });
+      }
+    }
+    return { highs, lows };
+  }
+
+  function detectPatterns(candles) {
+    if (!Array.isArray(candles) || candles.length < 30) return [];
+    const len = candles.length;
+    const { highs, lows } = getSwings(candles);
+    const last = candles[len - 1];
+    const found = [];
+
+    const h3 = highs.slice(-3);
+    const l3 = lows.slice(-3);
+
+    // 11. Falling Wedge
+    if (h3.length >= 2 && l3.length >= 2) {
+      const hDown = h3[h3.length - 1].price < h3[h3.length - 2].price;
+      const lDown = l3[l3.length - 1].price < l3[l3.length - 2].price;
+      const topSlope = (h3[h3.length - 1].price - h3[h3.length - 2].price) / Math.max(1, h3[h3.length - 1].idx - h3[h3.length - 2].idx);
+      const botSlope = (l3[l3.length - 1].price - l3[l3.length - 2].price) / Math.max(1, l3[l3.length - 1].idx - l3[l3.length - 2].idx);
+      if (hDown && lDown && Math.abs(botSlope) > Math.abs(topSlope)) {
+        const entry = h3[h3.length - 1].price;
+        const sl = Math.min(...l3.map(x => x.price));
+        const tp = entry + Math.max(1e-6, entry - sl) * 1.6;
+        found.push({
+          name: 'Falling Wedge',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          lines: [
+            { x1: h3[0].idx, y1: h3[0].price, x2: len - 1, y2: h3[h3.length - 1].price, color: '#38bdf8' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#38bdf8' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 7. Ascending Triangle
+    if (h3.length >= 2 && l3.length >= 2) {
+      const hDiff = Math.abs(h3[h3.length - 1].price - h3[h3.length - 2].price);
+      const avgHigh = (h3[h3.length - 1].price + h3[h3.length - 2].price) / 2;
+      const lRising = l3[l3.length - 1].price > l3[l3.length - 2].price;
+      if (hDiff <= avgHigh * 0.008 && lRising) {
+        const entry = avgHigh;
+        const sl = l3[l3.length - 1].price;
+        const tp = entry + Math.max(1e-6, entry - sl);
+        found.push({
+          name: 'Ascending Triangle',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          lines: [
+            { x1: h3[0].idx, y1: avgHigh, x2: len - 1, y2: avgHigh, color: '#00c896' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#f5b041' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 8. Symmetrical Triangle
+    if (h3.length >= 2 && l3.length >= 2) {
+      const hFalling = h3[h3.length - 1].price < h3[h3.length - 2].price;
+      const lRising = l3[l3.length - 1].price > l3[l3.length - 2].price;
+      if (hFalling && lRising) {
+        const entry = h3[h3.length - 1].price;
+        const sl = l3[l3.length - 1].price;
+        const tp = entry + Math.max(1e-6, Math.abs(h3[0].price - l3[0].price)) * 0.75;
+        found.push({
+          name: 'Symmetrical Triangle',
+          startIdx: Math.min(h3[0].idx, l3[0].idx),
+          endIdx: len - 1,
+          lines: [
+            { x1: h3[0].idx, y1: h3[0].price, x2: len - 1, y2: h3[h3.length - 1].price, color: '#a855f7' },
+            { x1: l3[0].idx, y1: l3[0].price, x2: len - 1, y2: l3[l3.length - 1].price, color: '#a855f7' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 9. Double Bottom
+    if (l3.length >= 2) {
+      const b1 = l3[l3.length - 2];
+      const b2 = l3[l3.length - 1];
+      const simLow = Math.abs(b1.price - b2.price) <= Math.max(b1.price, b2.price) * 0.008;
+      const midHigh = highs.find(h => h.idx > b1.idx && h.idx < b2.idx) || highs[highs.length - 1];
+      if (simLow && midHigh) {
+        const entry = midHigh.price;
+        const sl = Math.min(b1.price, b2.price);
+        const tp = entry + Math.max(1e-6, entry - sl);
+        found.push({
+          name: 'Double Bottom',
+          startIdx: b1.idx,
+          endIdx: len - 1,
+          lines: [
+            { x1: b1.idx, y1: b1.price, x2: b2.idx, y2: b2.price, color: '#00c896' },
+            { x1: b1.idx, y1: entry, x2: len - 1, y2: entry, color: '#f5b041' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 10. Inverted Head & Shoulders
+    if (l3.length >= 3) {
+      const [ls, hd, rs] = l3.slice(-3);
+      const isInvHnS = hd.price < ls.price && hd.price < rs.price && Math.abs(ls.price - rs.price) <= ls.price * 0.025;
+      const neckHigh = highs.slice(-2)[highs.slice(-2).length - 1];
+      if (isInvHnS && neckHigh) {
+        const entry = neckHigh.price;
+        const sl = rs.price;
+        const tp = entry + Math.max(1e-6, entry - hd.price);
+        found.push({
+          name: 'Inverted Head & Shoulders',
+          startIdx: ls.idx,
+          endIdx: len - 1,
+          lines: [
+            { x1: ls.idx, y1: ls.price, x2: hd.idx, y2: hd.price, color: '#38bdf8' },
+            { x1: hd.idx, y1: hd.price, x2: rs.idx, y2: rs.price, color: '#38bdf8' },
+            { x1: ls.idx, y1: entry, x2: len - 1, y2: entry, color: '#f5b041' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 5. 3 Rising Valleys
+    if (l3.length >= 3 && l3[0].price < l3[1].price && l3[1].price < l3[2].price) {
+      const peak = highs.slice(-2)[highs.slice(-2).length - 1] || { price: last.high };
+      const entry = peak.price;
+      const sl = l3[2].price;
+      const tp = entry + Math.max(1e-6, entry - sl) * 1.4;
+      found.push({
+        name: '3 Rising Valleys',
+        startIdx: l3[0].idx,
+        endIdx: len - 1,
+        lines: [
+          { x1: l3[0].idx, y1: l3[0].price, x2: l3[1].idx, y2: l3[1].price, color: '#00c896' },
+          { x1: l3[1].idx, y1: l3[1].price, x2: l3[2].idx, y2: l3[2].price, color: '#00c896' }
+        ],
+        entry, sl, tp,
+        confirmed: last.close > entry
+      });
+    }
+
+    // 1. Flag & 2. Pennant & 6. Measured Move Up
+    const poleStart = Math.max(0, len - 28);
+    const poleEnd = Math.max(poleStart + 3, len - 12);
+    const poleMove = candles[poleEnd].close - candles[poleStart].low;
+    if (poleMove > 0) {
+      const flagSlice = candles.slice(poleEnd, len);
+      const fHigh = Math.max(...flagSlice.map(c => c.high));
+      const fLow = Math.min(...flagSlice.map(c => c.low));
+      if (fHigh <= candles[poleEnd].high && fLow >= candles[poleStart].close) {
+        const entry = fHigh;
+        const sl = fLow;
+        const tp = fLow + poleMove;
+        const firstHalfSpan = Math.max(...flagSlice.slice(0, Math.ceil(flagSlice.length / 2)).map(c => c.high)) -
+                        Math.min(...flagSlice.slice(0, Math.ceil(flagSlice.length / 2)).map(c => c.low));
+        const secondHalfSpan = Math.max(...flagSlice.slice(Math.floor(flagSlice.length / 2)).map(c => c.high)) -
+                         Math.min(...flagSlice.slice(Math.floor(flagSlice.length / 2)).map(c => c.low));
+        const name = secondHalfSpan < firstHalfSpan * 0.72
+          ? 'Pennant'
+          : (Math.abs(poleMove - (last.close - fLow)) <= poleMove * 0.25 ? 'Measured Move Up' : 'Flag');
+        found.push({
+          name,
+          startIdx: poleEnd,
+          endIdx: len - 1,
+          lines: [
+            { x1: poleEnd, y1: candles[poleEnd].high, x2: len - 1, y2: fHigh, color: '#f5b041' },
+            { x1: poleEnd, y1: candles[poleEnd].low, x2: len - 1, y2: fLow, color: '#f5b041' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    // 3. Cup & Handle & 4. Ascending Scallop
+    const bowlSlice = candles.slice(Math.max(0, len - 36), len);
+    if (bowlSlice.length >= 20) {
+      const leftHigh = Math.max(...bowlSlice.slice(0, 6).map(c => c.high));
+      const bowlLow = Math.min(...bowlSlice.map(c => c.low));
+      const rightSide = bowlSlice.slice(6);
+      const rightHigh = Math.max(...rightSide.map(c => c.high));
+      if (bowlLow < leftHigh * 0.99 && rightHigh >= bowlLow) {
+        const handleSlice = candles.slice(Math.max(0, len - 7), len);
+        const handleLow = Math.min(...handleSlice.map(c => c.low));
+        const hasHandle = handleLow > bowlLow && handleLow < rightHigh;
+        const name = hasHandle ? 'Cup & Handle' : 'Ascending Scallop';
+        const entry = hasHandle ? Math.max(...handleSlice.map(c => c.high)) : leftHigh;
+        const sl = hasHandle ? handleLow : bowlLow;
+        const tp = entry + Math.max(1e-6, entry - sl) * 1.5;
+        found.push({
+          name,
+          startIdx: Math.max(0, len - 36),
+          endIdx: len - 1,
+          lines: [
+            { x1: Math.max(0, len - 36), y1: leftHigh, x2: len - 1, y2: entry, color: '#00c896' }
+          ],
+          entry, sl, tp,
+          confirmed: last.close > entry
+        });
+      }
+    }
+
+    return found.slice(0, 2);
+  }
+
+  function renderPatternOverlay() {
+    const isPatternOn = !window.__patternToggleState || window.__patternToggleState.enabled !== false;
+    const isLiveMode = !document.getElementById('simSection')?.classList.contains('active');
+    const candles = window.__latestChartCandles;
+    const scale = window.__latestChartScale;
+
+    if (!isPatternOn || !candles || !candles.length || !scale) {
+      alertBox.style.display = 'none';
+      return;
+    }
+
+    const patterns = detectPatterns(candles);
+    const pctx = chartEl.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+
+    pctx.save();
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    patterns.forEach(pat => {
+      pat.lines.forEach(ln => {
+        const x1 = scale.xOf(ln.x1);
+        const y1 = scale.yOf(ln.y1);
+        const x2 = scale.xOf(ln.x2);
+        const y2 = scale.yOf(ln.y2);
+        pctx.strokeStyle = ln.color || '#f5b041';
+        pctx.lineWidth = 1.8;
+        pctx.beginPath();
+        pctx.moveTo(x1, y1);
+        pctx.lineTo(x2, y2);
+        pctx.stroke();
+      });
+
+      const xStart = Math.max(0, scale.xOf(pat.startIdx));
+      const yEntry = scale.yOf(pat.entry);
+      const ySl = scale.yOf(pat.sl);
+      const yTp = scale.yOf(pat.tp);
+
+      pctx.setLineDash([5, 4]);
+      pctx.lineWidth = 1.3;
+
+      pctx.strokeStyle = '#f5b041';
+      pctx.beginPath();
+      pctx.moveTo(xStart, yEntry);
+      pctx.lineTo(scale.plotW, yEntry);
+      pctx.stroke();
+
+      pctx.strokeStyle = '#ff4757';
+      pctx.beginPath();
+      pctx.moveTo(xStart, ySl);
+      pctx.lineTo(scale.plotW, ySl);
+      pctx.stroke();
+
+      pctx.strokeStyle = '#00c896';
+      pctx.beginPath();
+      pctx.moveTo(xStart, yTp);
+      pctx.lineTo(scale.plotW, yTp);
+      pctx.stroke();
+
+      pctx.setLineDash([]);
+      pctx.font = 'bold 10px sans-serif';
+      pctx.fillStyle = '#fde68a';
+      pctx.fillText(`Pattern: ${pat.name}`, Math.min(scale.plotW - 140, Math.max(8, xStart + 4)), Math.max(14, yEntry - 5));
+    });
+
+    pctx.restore();
+
+    if (!isLiveMode || !patterns.length) {
+      alertBox.style.display = 'none';
+      return;
+    }
+
+    const top = patterns[0];
+    const meta = PATTERN_INFO[top.name] || { type: 'Pattern', rule: 'รอ Breakout ยืนยัน', slNote: 'ใต้แนวรับ', desc: '' };
+    const dec = scale.dec ?? 2;
+    const fmtP = v => Number(v).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+    alertBox.style.display = 'block';
+    alertBox.innerHTML = `
+      <div class="pattern-alert-head">
+        <span>📌 ${top.name}</span>
+        <span class="pattern-alert-badge">${top.confirmed ? 'BREAKOUT' : meta.type}</span>
+      </div>
+      <div style="color:var(--text-muted)">${meta.desc}</div>
+      <div style="color:#cbd5e1;margin-top:3px"><b>สัญญาณซื้อ:</b> ${meta.rule} | <b>SL:</b> ${meta.slNote}</div>
+      <div class="pattern-alert-levels">Entry: ${fmtP(top.entry)} · SL: ${fmtP(top.sl)} · TP: ${fmtP(top.tp)}</div>
+    `;
+  }
+
+  window.__patternToggleState = { enabled: true };
+  document.querySelector('.ind-btn[data-ind="patterns"]')?.addEventListener('click', () => {
+    window.__patternToggleState.enabled = !window.__patternToggleState.enabled;
+    renderPatternOverlay();
+  });
+
+  const observer = new MutationObserver(() => renderPatternOverlay());
+  observer.observe(document.getElementById('ohlcHud') || wrapEl, { childList: true, characterData: true, subtree: true });
+  setInterval(renderPatternOverlay, 800);
+})();
 </script>
 </body>
 </html>
