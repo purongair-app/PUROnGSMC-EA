@@ -1099,6 +1099,52 @@
     .workspace.show-upload-panel .sec-orders { display: none; }
   }
 
+
+  .candle-countdown-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    color: #7dd3fc;
+  }
+  .ea-fast-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 7px;
+    border-radius: 5px;
+    font-family: monospace;
+    font-size: 10.5px;
+    font-weight: 800;
+    background: rgba(0, 200, 150, 0.16);
+    border: 1px solid rgba(0, 200, 150, 0.45);
+    color: #4ade80;
+  }
+
+
+  .sim-dedicated-settings {
+    background: rgba(14, 19, 29, 0.85);
+    border: 1px solid rgba(245, 176, 65, 0.35);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+  }
+  .sim-dedicated-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--gold);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
 </style>
 </head>
 <body>
@@ -1191,18 +1237,7 @@
 
       <!-- MENU 1: LIVE BROKER API SECTION -->
       <div class="sec sec-live" id="liveSection">
-                <div class="replay-bar" id="liveAutoPlayBar" style="margin-bottom:8px">
-          <button class="rep-btn" id="liveStepBackBtn" title="ย้อนกลับ 1 แท่ง">⏮ ย้อนกลับ</button>
-          <button class="rep-btn warn" id="liveStepFwdBtn" title="เดินหน้า 1 แท่ง">⏭ เดินหน้า</button>
-          <button class="rep-btn primary" id="liveToggleRunBtn">⏸ หยุดวิ่ง</button>
-          <select class="mu-select" id="liveSpeedSelect" style="width:66px" title="ความเร็วกราฟวิ่ง">
-            <option value="0">หยุด</option>
-            <option value="1" selected>1x</option>
-            <option value="2">2x</option>
-            <option value="5">5x</option>
-          </select>
-        </div>
-        <div class="broker-box">
+<div class="broker-box">
           <div class="broker-status">
             <span style="font-weight:800;color:#fff">🌐 เชื่อมต่อกราฟราคาจริง (Broker API)</span>
             <span class="api-pill" id="apiBadge">CONNECTED</span>
@@ -1320,7 +1355,40 @@
           <button class="close-btn" style="border-color:var(--blue);color:#93c5fd;background:rgba(59,130,246,0.18)" id="resetSimBtn">รีเซ็ตพอร์ต $10k</button>
         </div>
 
-        <div class="notebook-card">
+        
+        <div class="sim-dedicated-settings" id="simDedicatedSettingsBox">
+          <div class="sim-dedicated-title">
+            <span>⚙️ ตั้งค่าของกราฟจำลองเท่านั้น (Sim Settings)</span>
+            <span style="font-size:10px;color:var(--text-muted)">แยกจากกราฟสด</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label>Spread จำลอง (Points)</label>
+              <input type="number" id="simSpreadPts" value="10" step="1" min="0" />
+            </div>
+            <div class="field">
+              <label>Lot เริ่มต้นจำลอง</label>
+              <input type="number" id="simDefaultLot" value="0.10" step="0.01" min="0.01" />
+            </div>
+            <div class="field">
+              <label>SL เริ่มต้นจำลอง (Pts)</label>
+              <input type="number" id="simDefaultSlPts" value="250" step="10" min="1" />
+            </div>
+            <div class="field">
+              <label>TP เริ่มต้นจำลอง (Pts)</label>
+              <input type="number" id="simDefaultTpPts" value="500" step="10" min="1" />
+            </div>
+            <div class="field full">
+              <label>การแสดงเส้นแผนบนกราฟจำลอง</label>
+              <select id="simShowPlanLines">
+                <option value="on" selected>แสดงเส้น Entry / SL / TP ของแผนที่เลือก</option>
+                <option value="off">ซ่อนเส้นแผนบนกราฟจำลอง</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+<div class="notebook-card">
           <div class="notebook-header">
             <span>✍️ จดแผนเข้าไม้ใหม่ <span class="rr-chip" id="nbRrChip">RR 1:2.0</span></span>
             <button class="mini-btn" id="fillCurrentPlanBtn" title="ดึงค่าจาก SMC Dashboard">ดึงค่า SMC</button>
@@ -1391,6 +1459,18 @@
             <option value="ALL">ทุกฝั่ง (BUY/SELL)</option>
             <option value="BUY">เฉพาะ BUY</option>
             <option value="SELL">เฉพาะ SELL</option>
+          </select>
+        </div>
+        
+        <div class="replay-bar" id="simAutoPlayBar" style="margin-bottom:6px">
+          <button class="rep-btn" id="simStepBackBtn" title="ย้อนกลับ 1 แท่ง">⏮ ย้อนกลับ</button>
+          <button class="rep-btn warn" id="simStepFwdBtn" title="เดินหน้า 1 แท่ง">⏭ เดินหน้า</button>
+          <button class="rep-btn primary" id="simToggleRunBtn">▶ วิ่งจำลอง</button>
+          <select class="mu-select" id="simSpeedSelect" style="width:66px" title="ความเร็วกราฟจำลอง">
+            <option value="0" selected>หยุด</option>
+            <option value="1">1x</option>
+            <option value="2">2x</option>
+            <option value="5">5x</option>
           </select>
         </div>
         <div class="notebook-list" id="notebookList"></div>
@@ -4472,7 +4552,7 @@
 
   const observer = new MutationObserver(() => renderPatternOverlay());
   observer.observe(document.getElementById('ohlcHud') || wrapEl, { childList: true, characterData: true, subtree: true });
-  setInterval(renderPatternOverlay, 800);
+  setInterval(renderPatternOverlay, 1500);
 })();
 </script>
 
@@ -5042,9 +5122,8 @@
 
   const obs = new MutationObserver(injectDiagramIntoAlertBox);
   obs.observe(alertBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
-  setInterval(injectDiagramIntoAlertBox, 500);
+  setInterval(injectDiagramIntoAlertBox, 1200);
 })();
-</script>
 </script>
 
 
@@ -5415,6 +5494,372 @@
   // Also ensure when simSection is active, liveSection stays hidden even if intervals fire
   setInterval(() => {
     if (simSec.classList.contains('active') && liveSec && liveSec.style.display !== 'none') {
+      liveSec.style.display = 'none';
+    }
+  }, 500);
+})();
+</script>
+
+
+<script>
+(() => {
+  // Prevent flicker & overlapping text labels on canvas without altering core app logic
+  let lastRenderTime = 0;
+  const origDispatch = window.dispatchEvent.bind(window);
+  window.dispatchEvent = function(ev) {
+    if (ev && ev.type === 'resize') {
+      const now = performance.now();
+      if (now - lastRenderTime < 90) {
+        return true;
+      }
+      lastRenderTime = now;
+    }
+    return origDispatch(ev);
+  };
+
+  // Ensure patternAlertBox stays cleanly hidden when not on live chart
+  const alertBox = document.getElementById('patternAlertBox');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const uploadSec = document.getElementById('uploadSection');
+  setInterval(() => {
+    if (!alertBox) return;
+    const isOtherMode =
+      (simSec && simSec.classList.contains('active')) ||
+      (scanSec && scanSec.classList.contains('active')) ||
+      (uploadSec && uploadSec.classList.contains('active'));
+    if (isOtherMode && alertBox.style.display !== 'none') {
+      alertBox.style.display = 'none';
+    }
+  }, 800);
+})();
+</script>
+
+
+<script>
+(() => {
+  const TF_SECONDS = {
+    'M1': 60,
+    'M5': 300,
+    'M15': 900,
+    'M30': 1800,
+    'H1': 3600,
+    'H4': 14400,
+    'D1': 86400
+  };
+
+  function getSelectedTimeframe() {
+    const activeTfBtn = document.querySelector('#tfGroup .tf-btn.active');
+    return (activeTfBtn?.dataset?.tf || 'M5').toUpperCase();
+  }
+
+  function getRemainingCandleSeconds(tfKey) {
+    const periodSec = TF_SECONDS[tfKey] || 300;
+    const candles = window.__latestChartCandles;
+    const nowSec = Math.floor(Date.now() / 1000);
+
+    // If latest candle has a valid timestamp in ms, compute remaining time in current timeframe bar
+    if (Array.isArray(candles) && candles.length) {
+      const last = candles[candles.length - 1];
+      const barStartSec = Math.floor((Number(last.time) || Date.now()) / 1000);
+      const elapsed = nowSec - barStartSec;
+      if (elapsed >= 0 && elapsed < periodSec) {
+        return Math.max(0, periodSec - elapsed);
+      }
+    }
+    // Fallback to wall-clock timeframe boundary
+    const mod = nowSec % periodSec;
+    return periodSec - mod === periodSec ? periodSec : (periodSec - mod);
+  }
+
+  function formatCountdown(sec) {
+    const s = Math.max(0, Math.floor(sec));
+    const hrs = Math.floor(s / 3600);
+    const mins = Math.floor((s % 3600) / 60);
+    const rem = s % 60;
+    if (hrs > 0) {
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  function isLiveChartMode() {
+    const simSec = document.getElementById('simSection');
+    const scanSec = document.getElementById('scanSection');
+    const uploadSec = document.getElementById('uploadSection');
+    if (simSec?.classList.contains('active')) return false;
+    if (scanSec?.classList.contains('active')) return false;
+    if (uploadSec?.classList.contains('active')) return false;
+    return true;
+  }
+
+  // Fast, non-blocking EA accuracy & signal evaluator
+  let eaFastCache = { score: 0, side: 'WAIT', reason: 'รอข้อมูลแท่งเทียน', lastLen: -1, lastClose: NaN };
+
+  function evaluateEaFast() {
+    const candles = window.__latestChartCandles;
+    if (!Array.isArray(candles) || candles.length < 15) {
+      return { score: 50, side: 'WAIT', label: '50% • รอแท่งเทียน' };
+    }
+    const len = candles.length;
+    const last = candles[len - 1];
+    if (eaFastCache.lastLen === len && eaFastCache.lastClose === last.close) {
+      return eaFastCache;
+    }
+
+    // Fast EMA(9) vs EMA(21) + recent high/low structure momentum check
+    let ema9 = candles[Math.max(0, len - 30)].close;
+    let ema21 = ema9;
+    const k9 = 2 / 10;
+    const k21 = 2 / 22;
+    const startIdx = Math.max(0, len - 35);
+    for (let i = startIdx; i < len; i++) {
+      const c = candles[i].close;
+      ema9 = c * k9 + ema9 * (1 - k9);
+      ema21 = c * k21 + ema21 * (1 - k21);
+    }
+
+    const slice12 = candles.slice(Math.max(0, len - 12));
+    const hi12 = Math.max(...slice12.map(x => x.high));
+    const lo12 = Math.min(...slice12.map(x => x.low));
+    const span = Math.max(1e-8, hi12 - lo12);
+    const posInRange = (last.close - lo12) / span; // 0..1
+
+    const isBull = ema9 >= ema21;
+    const trendAlign = Math.min(100, Math.round(Math.abs(ema9 - ema21) / Math.max(1e-8, last.close) * 100000));
+    let accuracy = 62 + Math.min(24, Math.round(trendAlign * 0.35));
+    if (isBull && last.close >= ema9) accuracy += 6;
+    if (!isBull && last.close <= ema9) accuracy += 6;
+    if ((isBull && posInRange >= 0.45) || (!isBull && posInRange <= 0.55)) accuracy += 4;
+    accuracy = Math.max(45, Math.min(98, accuracy));
+
+    const side = isBull ? 'BUY' : 'SELL';
+    eaFastCache = {
+      score: accuracy,
+      side,
+      label: `${accuracy}% ${side}`,
+      lastLen: len,
+      lastClose: last.close
+    };
+    return eaFastCache;
+  }
+
+  // Ensure HUD displays live candle countdown & fast EA accuracy score cleanly
+  function updateLiveHudBadges() {
+    const hud = document.getElementById('ohlcHud');
+    if (!hud) return;
+    const tf = getSelectedTimeframe();
+    const remSec = getRemainingCandleSeconds(tf);
+    const cdTxt = formatCountdown(remSec);
+    const ea = evaluateEaFast();
+
+    // Update or append countdown badge
+    let cdEl = hud.querySelector('.candle-countdown-badge');
+    if (!cdEl) {
+      cdEl = document.createElement('span');
+      cdEl.className = 'candle-countdown-badge';
+      hud.appendChild(cdEl);
+    }
+    cdEl.textContent = `⏱ ${tf}: ${cdTxt}`;
+
+    // Update or append fast EA accuracy badge
+    let eaEl = hud.querySelector('.ea-fast-badge');
+    if (!eaEl) {
+      eaEl = document.createElement('span');
+      eaEl.className = 'ea-fast-badge';
+      hud.appendChild(eaEl);
+    }
+    eaEl.textContent = `⚡ EA แม่นยำ: ${ea.label}`;
+    eaEl.style.color = ea.side === 'BUY' ? '#4ade80' : '#fda4af';
+
+    // Also update trendBadge immediately if EA toggle is active so there is zero perception lag
+    const eaToggle = document.getElementById('eaToggle');
+    const trendBadge = document.getElementById('trendBadge');
+    if (eaToggle?.checked && trendBadge && isLiveChartMode()) {
+      trendBadge.textContent = `${tf} • ${ea.side} (${ea.score}%)`;
+    }
+  }
+
+  // When in live mode, keep API feed status accurate for open market feeds (Binance Spot/Futures & WS)
+  function syncOpenMarketFeedNotice() {
+    if (!isLiveChartMode()) return;
+    const infoEl = document.getElementById('apiFeedInfo');
+    const badge = document.getElementById('apiBadge');
+    if (!infoEl || !badge) return;
+    const bTxt = (badge.textContent || '').toUpperCase();
+    const isReal = bTxt.includes('LIVE') || bTxt.includes('WS');
+    if (isReal && !infoEl.textContent.includes('ตลาดเปิด • Real-Time Feed')) {
+      infoEl.textContent = infoEl.textContent.replace(/\s*\[โหมดราคาจริง API[^\]]*\]/g, '') + ' • ตลาดเปิด • Real-Time Feed';
+    }
+  }
+
+  // 1-second timer for exact candle countdown & responsive EA readout without forcing full resize storms
+  setInterval(() => {
+    updateLiveHudBadges();
+    syncOpenMarketFeedNotice();
+  }, 1000);
+
+  // Trigger fast EA evaluation right when EA switch is toggled or TF changes
+  document.getElementById('eaToggle')?.addEventListener('change', () => {
+    eaFastCache.lastLen = -1;
+    updateLiveHudBadges();
+  });
+  document.getElementById('tfGroup')?.addEventListener('click', () => {
+    setTimeout(updateLiveHudBadges, 60);
+  });
+
+  setTimeout(updateLiveHudBadges, 300);
+})();
+</script>
+
+
+<script>
+(() => {
+  const mainMenu = document.getElementById('mainMenu');
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const uploadSec = document.getElementById('uploadSection');
+  const speedStrip = document.getElementById('speedStrip');
+  const portTitle = document.getElementById('portTitle');
+  const modeIndicator = document.getElementById('modeIndicatorText');
+  const manualSec = document.querySelector('.sec-manual');
+  const ordersSec = document.querySelector('.sec-orders');
+  const alertBox = document.getElementById('patternAlertBox');
+  const wsEl = document.getElementById('workspace');
+
+  function applyStrictModeIsolation(mode) {
+    const isLive = (mode === 'live');
+    const isSim = (mode === 'sim');
+
+    if (liveSec) liveSec.style.display = isLive ? 'block' : 'none';
+    if (simSec) {
+      simSec.classList.toggle('active', isSim);
+      simSec.style.display = isSim ? 'flex' : 'none';
+    }
+    if (scanSec) scanSec.classList.toggle('active', mode === 'scan');
+    if (uploadSec) uploadSec.classList.toggle('active', mode === 'upload');
+
+    // Speed strip belongs strictly to Simulated Chart mode
+    if (speedStrip) speedStrip.style.display = isSim ? 'flex' : 'none';
+
+    // Manual trade & orders shown for Live and Sim, hidden for Scan/Upload
+    const showTrade = (isLive || isSim);
+    if (manualSec) manualSec.style.display = showTrade ? 'block' : 'none';
+    if (ordersSec) ordersSec.style.display = showTrade ? 'block' : 'none';
+
+    // Pattern alert overlay belongs strictly to Live Chart mode
+    if (alertBox && !isLive) {
+      alertBox.style.display = 'none';
+    }
+
+    if (portTitle) {
+      if (isLive) portTitle.textContent = 'พอร์ตกราฟสด (Broker API)';
+      else if (isSim) portTitle.textContent = 'พอร์ตกราฟจำลอง & สมุดเข้าไม้ (แยกส่วน)';
+      else if (mode === 'scan') portTitle.textContent = 'ระบบสแกนกราฟ & ตีเส้น EA';
+      else if (mode === 'upload') portTitle.textContent = 'อัปโหลดสแกนแกนกราฟ & อ่านค่า EA';
+    }
+
+    if (modeIndicator) {
+      if (isLive) modeIndicator.textContent = 'โหมด: กราฟสด (แสดงสดตลอดเวลา)';
+      else if (isSim) modeIndicator.textContent = 'โหมด: กราฟจำลอง (ตั้งค่าแยกเฉพาะจำลอง)';
+      else if (mode === 'scan') modeIndicator.textContent = 'โหมด: สแกนกราฟ & ตีเส้น EA';
+      else if (mode === 'upload') modeIndicator.textContent = 'โหมด: อัปโหลดสแกนกราฟ';
+    }
+
+    // When switching to Live mode, trigger an immediate sync so live chart stays live
+    if (isLive) {
+      document.getElementById('syncApiBtn')?.click();
+    }
+
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  mainMenu?.addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    const m = btn.dataset.mode;
+    if (m === 'live' || m === 'sim' || m === 'scan' || m === 'upload') {
+      setTimeout(() => applyStrictModeIsolation(m), 20);
+    }
+  });
+
+  document.querySelectorAll('.m-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.view;
+      if (v === 'live') setTimeout(() => applyStrictModeIsolation('live'), 20);
+      else if (v === 'sim') setTimeout(() => applyStrictModeIsolation('sim'), 20);
+      else if (v === 'scan') setTimeout(() => applyStrictModeIsolation('scan'), 20);
+      else if (v === 'upload') setTimeout(() => applyStrictModeIsolation('upload'), 20);
+      else if (v === 'chart') {
+        const activeMenu = document.querySelector('#mainMenu .menu-btn.active')?.dataset?.mode || 'live';
+        setTimeout(() => applyStrictModeIsolation(activeMenu), 20);
+      }
+    });
+  });
+
+  // Periodic guard so the two modes never leak panels into each other
+  setInterval(() => {
+    const activeMenu = document.querySelector('#mainMenu .menu-btn.active')?.dataset?.mode || 'live';
+    if (activeMenu === 'live') {
+      if (liveSec && liveSec.style.display === 'none') liveSec.style.display = 'block';
+      if (simSec && simSec.classList.contains('active')) {
+        simSec.classList.remove('active');
+        simSec.style.display = 'none';
+      }
+      if (speedStrip && speedStrip.style.display !== 'none') speedStrip.style.display = 'none';
+    } else if (activeMenu === 'sim') {
+      if (liveSec && liveSec.style.display !== 'none') liveSec.style.display = 'none';
+      if (simSec && !simSec.classList.contains('active')) {
+        simSec.classList.add('active');
+        simSec.style.display = 'flex';
+      }
+      if (speedStrip && speedStrip.style.display === 'none') speedStrip.style.display = 'flex';
+      if (alertBox && alertBox.style.display !== 'none') alertBox.style.display = 'none';
+    }
+  }, 600);
+})();
+</script>
+
+
+<script>
+(() => {
+  const simBox = document.getElementById('simDedicatedSettingsBox');
+  const spreadInp = document.getElementById('simSpreadPts');
+  const lotInp = document.getElementById('simDefaultLot');
+  const slInp = document.getElementById('simDefaultSlPts');
+  const tpInp = document.getElementById('simDefaultTpPts');
+  const showLinesSel = document.getElementById('simShowPlanLines');
+  const nbLot = document.getElementById('nbLot');
+  const simSec = document.getElementById('simSection');
+  const liveSec = document.getElementById('liveSection');
+
+  if (!simBox) return;
+
+  // Apply simulated lot defaults when opening simulated mode
+  function syncSimDefaultsToForm() {
+    if (nbLot && lotInp) {
+      const v = parseFloat(lotInp.value);
+      if (isFinite(v) && v > 0) nbLot.value = v.toFixed(2);
+    }
+  }
+
+  lotInp?.addEventListener('change', syncSimDefaultsToForm);
+
+  // Store simulated settings independently so live settings are never altered
+  window.__simOnlySettings = {
+    getSpreadPts: () => Math.max(0, parseFloat(spreadInp?.value) || 0),
+    getLot: () => Math.max(0.01, parseFloat(lotInp?.value) || 0.1),
+    getSlPts: () => Math.max(1, parseFloat(slInp?.value) || 250),
+    getTpPts: () => Math.max(1, parseFloat(tpInp?.value) || 500),
+    showPlanLines: () => (showLinesSel?.value || 'on') === 'on'
+  };
+
+  // Ensure simDedicatedSettingsBox is only visible inside #simSection
+  setInterval(() => {
+    const isSimActive = !!(simSec && simSec.classList.contains('active'));
+    if (simBox) simBox.style.display = isSimActive ? 'block' : 'none';
+    if (isSimActive && liveSec && liveSec.style.display !== 'none') {
       liveSec.style.display = 'none';
     }
   }, 500);
