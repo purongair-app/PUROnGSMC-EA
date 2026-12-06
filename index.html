@@ -17,7 +17,7 @@
       --gold: #f5b041;
       --blue: #3b82f6;
     }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       height: 100%;
       background: var(--bg);
@@ -86,7 +86,6 @@
       border-radius: 6px;
       font-family: monospace;
       font-size: 11px;
-      pointer-events: none;
     }
     .sidebar {
       width: 340px;
@@ -222,8 +221,7 @@
         candlesByKey: {},
         notes: [],
         logs: [],
-        socket: null,
-        rafId: null
+        socket: null
       };
 
       const canvas = document.getElementById('chartCanvas');
@@ -278,14 +276,6 @@
         }
       }
 
-      function scheduleDraw() {
-        if (state.rafId !== null) return;
-        state.rafId = requestAnimationFrame(() => {
-          state.rafId = null;
-          drawChart();
-        });
-      }
-
       async function loadMarketData() {
         closeSocket();
         const key = getCurrentKey();
@@ -294,7 +284,7 @@
         if (state.mode === 'sim') {
           state.candlesByKey[key] = generateMockCandles(state.pair);
           syncPriceInputs();
-          scheduleDraw();
+          drawChart();
           logEvent(`โหลดกราฟจำลอง ${state.pair} (${state.tf})`);
           return;
         }
@@ -319,7 +309,7 @@
         }
 
         syncPriceInputs();
-        scheduleDraw();
+        drawChart();
       }
 
       function connectStream(symbolLower, tf) {
@@ -345,7 +335,7 @@
               list.push(bar);
               if (list.length > 200) list.shift();
             }
-            scheduleDraw();
+            drawChart();
           };
         } catch (_) {}
       }
@@ -365,12 +355,8 @@
       function drawChart() {
         const rect = pane.getBoundingClientRect();
         const dpr = window.devicePixelRatio || 1;
-        const targetW = Math.max(1, Math.floor(rect.width * dpr));
-        const targetH = Math.max(1, Math.floor(rect.height * dpr));
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
+        canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(1, Math.floor(rect.height * dpr));
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const w = rect.width;
@@ -471,7 +457,7 @@
         document.getElementById('noteInput').value = '';
       });
 
-      window.addEventListener('resize', scheduleDraw);
+      window.addEventListener('resize', drawChart);
       loadMarketData();
     })();
   </script>
