@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PUROnGSMC-EA | Clean Starter</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #121722;
+      --card: #181f2e;
+      --border: #252e42;
+      --text: #e6edf7;
+      --muted: #8b98b2;
+      --green: #00c896;
+      --red: #ff4757;
+      --gold: #f5b041;
+      --blue: #3b82f6;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      font-size: 13px;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 800; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+    .badge { background: var(--green); color: #051610; padding: 2px 7px; border-radius: 5px; font-size: 11px; font-weight: 800; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    button, select, input, textarea {
+      font-family: inherit;
+      font-size: 12px;
+    }
+    .btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .btn.active { border-color: var(--green); color: var(--green); background: rgba(0, 200, 150, 0.12); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .btn.buy { background: var(--green); border-color: var(--green); color: #051610; font-weight: 800; }
+    .btn.sell { background: var(--red); border-color: var(--red); color: #fff; font-weight: 800; }
+
+    .main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .chart-pane {
+      flex: 1;
+      position: relative;
+      min-width: 0;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    .hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(18, 23, 34, 0.88);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 11px;
+      pointer-events: none;
+    }
+    .sidebar {
+      width: 340px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-title { font-weight: 800; font-size: 13px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 11px; }
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .log-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+    .log-item { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 7px 8px; font-size: 11px; }
+
+    @media (max-width: 768px) {
+      .main { flex-direction: column; }
+      .chart-pane { height: 55%; }
+      .sidebar { width: 100%; height: 45%; border-left: none; border-top: 1px solid var(--border); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">SMC STARTER</span>
+        <span>PUROnGSMC-EA</span>
+      </div>
+
+      <div class="btn-group" id="modeGroup">
+        <button class="btn active" data-mode="live">กราฟปัจจุบัน (API)</button>
+        <button class="btn" data-mode="sim">กราฟจำลอง (สมุดเข้าไม้)</button>
+      </div>
+
+      <div class="btn-group" id="pairGroup">
+        <button class="btn active" data-pair="BTC/USD">BTC/USD</button>
+        <button class="btn" data-pair="ETH/USD">ETH/USD</button>
+        <button class="btn" data-pair="XAU/USD">XAU/USD</button>
+      </div>
+
+      <div class="btn-group" id="tfGroup">
+        <button class="btn" data-tf="1m">1m</button>
+        <button class="btn active" data-tf="5m">5m</button>
+        <button class="btn" data-tf="15m">15m</button>
+        <button class="btn" data-tf="1h">1h</button>
+      </div>
+
+      <button class="btn primary" id="refreshBtn">รีเฟรชข้อมูล</button>
+    </header>
+
+    <div class="main">
+      <section class="chart-pane" id="chartPane">
+        <div class="hud" id="hud">พร้อมเริ่มต้น</div>
+        <canvas id="chartCanvas"></canvas>
+      </section>
+
+      <aside class="sidebar">
+        <div class="card">
+          <div class="card-title">ส่งคำสั่ง / บันทึกแผนเข้าไม้</div>
+          <div class="row">
+            <label>
+              ฝั่ง
+              <select id="sideInput">
+                <option value="BUY">BUY</option>
+                <option value="SELL">SELL</option>
+              </select>
+            </label>
+            <label>
+              Lot Size
+              <input type="number" id="lotInput" value="0.10" step="0.01" min="0.01" />
+            </label>
+          </div>
+          <div class="row">
+            <label>
+              Stop Loss
+              <input type="number" id="slInput" step="any" />
+            </label>
+            <label>
+              Take Profit
+              <input type="number" id="tpInput" step="any" />
+            </label>
+          </div>
+          <label>
+            บันทึกเหตุผลเข้าไม้
+            <textarea id="noteInput" rows="2" placeholder="ระบุเหตุผลตามโครงสร้างราคา..."></textarea>
+          </label>
+          <div class="row">
+            <button class="btn buy" id="buyBtn">BUY</button>
+            <button class="btn sell" id="sellBtn">SELL</button>
+          </div>
+          <button class="btn" id="savePlanBtn">บันทึกลงสมุดเข้าไม้</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">สมุดบันทึก & Log</div>
+          <div class="log-list" id="logList"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const PAIRS = {
+        'BTC/USD': { symbol: 'BTCUSDT', base: 45980, step: 15, dec: 2 },
+        'ETH/USD': { symbol: 'ETHUSDT', base: 3690, step: 2.5, dec: 2 },
+        'XAU/USD': { symbol: 'PAXGUSDT', base: 2650, step: 1.8, dec: 2 }
+      };
+
+      const state = {
+        mode: 'live',
+        pair: 'BTC/USD',
+        tf: '5m',
+        candlesByKey: {},
+        notes: [],
+        logs: [],
+        socket: null,
+        rafId: null
+      };
+
+      const canvas = document.getElementById('chartCanvas');
+      const ctx = canvas.getContext('2d');
+      const pane = document.getElementById('chartPane');
+
+      function logEvent(text) {
+        const time = new Date().toLocaleTimeString('th-TH', { hour12: false });
+        state.logs.unshift(`[${time}] ${text}`);
+        if (state.logs.length > 50) state.logs.pop();
+        document.getElementById('logList').innerHTML = state.logs
+          .map(item => `<div class="log-item">${item}</div>`)
+          .join('');
+      }
+
+      function generateMockCandles(pair, count = 120) {
+        const cfg = PAIRS[pair];
+        let price = cfg.base;
+        const list = [];
+        for (let i = 0; i < count; i++) {
+          const open = price;
+          const delta = (Math.random() - 0.48) * cfg.step;
+          const close = Math.max(cfg.step, open + delta);
+          const high = Math.max(open, close) + Math.random() * cfg.step * 0.6;
+          const low = Math.min(open, close) - Math.random() * cfg.step * 0.6;
+          list.push({ open, high, low, close, time: Date.now() - (count - i) * 60000 });
+          price = close;
+        }
+        return list;
+      }
+
+      function getCurrentKey() {
+        return `${state.mode}:${state.pair}:${state.tf}`;
+      }
+
+      function getCandles() {
+        const key = getCurrentKey();
+        if (!state.candlesByKey[key]) {
+          state.candlesByKey[key] = generateMockCandles(state.pair);
+        }
+        return state.candlesByKey[key];
+      }
+
+      function closeSocket() {
+        if (state.socket) {
+          state.socket.onopen = null;
+          state.socket.onmessage = null;
+          state.socket.onerror = null;
+          state.socket.onclose = null;
+          try { state.socket.close(); } catch (_) {}
+          state.socket = null;
+        }
+      }
+
+      function scheduleDraw() {
+        if (state.rafId !== null) return;
+        state.rafId = requestAnimationFrame(() => {
+          state.rafId = null;
+          drawChart();
+        });
+      }
+
+      async function loadMarketData() {
+        closeSocket();
+        const key = getCurrentKey();
+        const cfg = PAIRS[state.pair];
+
+        if (state.mode === 'sim') {
+          state.candlesByKey[key] = generateMockCandles(state.pair);
+          syncPriceInputs();
+          scheduleDraw();
+          logEvent(`โหลดกราฟจำลอง ${state.pair} (${state.tf})`);
+          return;
+        }
+
+        try {
+          const url = `https://api.binance.com/api/v3/klines?symbol=${cfg.symbol}&interval=${state.tf}&limit=120`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const raw = await res.json();
+          state.candlesByKey[key] = raw.map(k => ({
+            time: Number(k[0]),
+            open: parseFloat(k[1]),
+            high: parseFloat(k[2]),
+            low: parseFloat(k[3]),
+            close: parseFloat(k[4])
+          }));
+          logEvent(`อัปเดตราคาจริง ${state.pair} (${state.tf}) สำเร็จ`);
+          connectStream(cfg.symbol.toLowerCase(), state.tf);
+        } catch (err) {
+          state.candlesByKey[key] = generateMockCandles(state.pair);
+          logEvent(`ใช้ข้อมูลสำรองสำหรับ ${state.pair} (${err.message})`);
+        }
+
+        syncPriceInputs();
+        scheduleDraw();
+      }
+
+      function connectStream(symbolLower, tf) {
+        try {
+          const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${symbolLower}@kline_${tf}`);
+          state.socket = ws;
+          ws.onmessage = event => {
+            const payload = JSON.parse(event.data);
+            if (!payload.k) return;
+            const k = payload.k;
+            const bar = {
+              time: Number(k.t),
+              open: parseFloat(k.o),
+              high: parseFloat(k.h),
+              low: parseFloat(k.l),
+              close: parseFloat(k.c)
+            };
+            const list = getCandles();
+            const last = list[list.length - 1];
+            if (last && last.time === bar.time) {
+              list[list.length - 1] = bar;
+            } else {
+              list.push(bar);
+              if (list.length > 200) list.shift();
+            }
+            scheduleDraw();
+          };
+        } catch (_) {}
+      }
+
+      function syncPriceInputs() {
+        const list = getCandles();
+        const last = list[list.length - 1];
+        if (!last) return;
+        const cfg = PAIRS[state.pair];
+        const side = document.getElementById('sideInput').value;
+        const slOffset = cfg.step * 3;
+        const tpOffset = cfg.step * 6;
+        document.getElementById('slInput').value = (side === 'BUY' ? last.close - slOffset : last.close + slOffset).toFixed(cfg.dec);
+        document.getElementById('tpInput').value = (side === 'BUY' ? last.close + tpOffset : last.close - tpOffset).toFixed(cfg.dec);
+      }
+
+      function drawChart() {
+        const rect = pane.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const targetW = Math.max(1, Math.floor(rect.width * dpr));
+        const targetH = Math.max(1, Math.floor(rect.height * dpr));
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const w = rect.width;
+        const h = rect.height;
+        ctx.fillStyle = '#0b0e14';
+        ctx.fillRect(0, 0, w, h);
+
+        const list = getCandles();
+        if (!list.length) return;
+
+        const visible = list.slice(-70);
+        let minP = Infinity;
+        let maxP = -Infinity;
+        visible.forEach(c => {
+          if (c.low < minP) minP = c.low;
+          if (c.high > maxP) maxP = c.high;
+        });
+        const pad = (maxP - minP) * 0.1 || 1;
+        minP -= pad;
+        maxP += pad;
+
+        const plotW = w - 72;
+        const plotH = h - 24;
+        const slotW = plotW / visible.length;
+        const bodyW = Math.max(2, slotW * 0.65);
+        const toY = p => plotH - ((p - minP) / (maxP - minP)) * plotH;
+
+        visible.forEach((c, i) => {
+          const x = i * slotW + slotW * 0.5;
+          const up = c.close >= c.open;
+          const color = up ? '#00c896' : '#ff4757';
+
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x, toY(c.high));
+          ctx.lineTo(x, toY(c.low));
+          ctx.stroke();
+
+          const top = toY(Math.max(c.open, c.close));
+          const height = Math.max(1.5, Math.abs(toY(c.close) - toY(c.open)));
+          ctx.fillStyle = color;
+          ctx.fillRect(x - bodyW * 0.5, top, bodyW, height);
+        });
+
+        const last = visible[visible.length - 1];
+        const dec = PAIRS[state.pair].dec;
+        document.getElementById('hud').textContent =
+          `${state.mode.toUpperCase()} | ${state.pair} (${state.tf}) | Close: ${last.close.toFixed(dec)}`;
+      }
+
+      document.getElementById('modeGroup').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-mode]');
+        if (!btn) return;
+        state.mode = btn.dataset.mode;
+        document.querySelectorAll('#modeGroup button').forEach(b => b.classList.toggle('active', b === btn));
+        loadMarketData();
+      });
+
+      document.getElementById('pairGroup').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-pair]');
+        if (!btn) return;
+        state.pair = btn.dataset.pair;
+        document.querySelectorAll('#pairGroup button').forEach(b => b.classList.toggle('active', b === btn));
+        loadMarketData();
+      });
+
+      document.getElementById('tfGroup').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-tf]');
+        if (!btn) return;
+        state.tf = btn.dataset.tf;
+        document.querySelectorAll('#tfGroup button').forEach(b => b.classList.toggle('active', b === btn));
+        loadMarketData();
+      });
+
+      document.getElementById('sideInput').addEventListener('change', syncPriceInputs);
+      document.getElementById('refreshBtn').addEventListener('click', loadMarketData);
+
+      document.getElementById('buyBtn').addEventListener('click', () => {
+        const lot = document.getElementById('lotInput').value;
+        const last = getCandles().slice(-1)[0]?.close ?? 0;
+        logEvent(`ส่งคำสั่ง BUY ${state.pair} (${lot} Lot) @ ${last.toFixed(PAIRS[state.pair].dec)}`);
+      });
+
+      document.getElementById('sellBtn').addEventListener('click', () => {
+        const lot = document.getElementById('lotInput').value;
+        const last = getCandles().slice(-1)[0]?.close ?? 0;
+        logEvent(`ส่งคำสั่ง SELL ${state.pair} (${lot} Lot) @ ${last.toFixed(PAIRS[state.pair].dec)}`);
+      });
+
+      document.getElementById('savePlanBtn').addEventListener('click', () => {
+        const side = document.getElementById('sideInput').value;
+        const sl = document.getElementById('slInput').value;
+        const tp = document.getElementById('tpInput').value;
+        const note = document.getElementById('noteInput').value.trim();
+        state.notes.unshift({ side, sl, tp, note, pair: state.pair, tf: state.tf });
+        logEvent(`บันทึกแผน ${side} ${state.pair} [${state.tf}] SL:${sl} TP:${tp}${note ? ` — ${note}` : ''}`);
+        document.getElementById('noteInput').value = '';
+      });
+
+      window.addEventListener('resize', scheduleDraw);
+      loadMarketData();
+    })();
+  </script>
+</body>
+</html>
