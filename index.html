@@ -887,6 +887,7 @@
           <button class="z-btn active" id="autoScaleBtn" title="Auto Fit Price">Auto</button>
           <button class="z-btn" id="zoomReset" title="Reset View">⟲ ล่าสุด</button>
           <button class="z-btn" id="canvasRefreshBtn" style="border-color:var(--green);color:var(--green)" title="รีเฟรชกราฟ">🔄 รีเฟรช</button>
+          <button class="z-btn active" id="toggleSrBtn" style="border-color:var(--gold);color:var(--gold)" title="ซ่อน/แสดง แนวรับ-แนวต้าน">🧱 แนวรับ/ต้าน</button>
         </div>
       </div>
     </div>
@@ -1159,7 +1160,7 @@
     candles: [],
     apiStatus: 'connecting', // 'live' | 'fallback' | 'connecting'
     apiSourceLabel: 'Binance Public REST API',
-    indicators: { ribbon: true, smc: true, liq: true, ote: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true },
+    indicators: { ribbon: true, smc: true, liq: true, ote: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true, mtfBox: true },
     viewOffset: -6,
     candleWidth: 9,
     yZoom: 1.0,
@@ -2168,10 +2169,11 @@
     const modeTag = state.mode === 'live'
       ? '<span style="color:var(--green);font-weight:800">[LIVE API]</span> '
       : '<span style="color:var(--gold);font-weight:800">[กราฟจำลอง]</span> ';
+    const mtfThaiTag = ` <span style="color:#fbbf24;font-weight:700">| MTF ${state.tf}: ${state.latestPlan.status === 'Uptrend' ? 'ขาขึ้น ▲' : 'ขาลง ▼'} (${state.latestPlan.confidence || 75}%)</span>`;
     document.getElementById('ohlcHud').innerHTML =
       `${modeTag}<b>${state.pair}</b> <span style="color:var(--gold);font-weight:800">[${state.tf}]</span> ` +
       `O:<span>${fmt(targetC.open)}</span> H:<span>${fmt(targetC.high)}</span> ` +
-      `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>`;
+      `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>` + mtfThaiTag;
   }
 
 
@@ -2830,6 +2832,16 @@
 
   document.getElementById('toolbarRefreshBtn')?.addEventListener('click', refreshChartData);
   document.getElementById('canvasRefreshBtn')?.addEventListener('click', refreshChartData);
+
+  document.getElementById('toggleSrBtn')?.addEventListener('click', () => {
+    state.indicators.sr = !state.indicators.sr;
+    const btn = document.getElementById('toggleSrBtn');
+    if (btn) btn.classList.toggle('active', state.indicators.sr);
+    document.querySelectorAll('.ind-btn[data-ind="sr"]').forEach(b => b.classList.toggle('on', state.indicators.sr));
+    renderChart();
+    showToast(state.indicators.sr ? 'แสดงโซนแนวรับ-แนวต้านแล้ว' : 'ซ่อนโซนแนวรับ-แนวต้านแล้ว', 'var(--gold)');
+  });
+
 
 
   let dragMode = null;
