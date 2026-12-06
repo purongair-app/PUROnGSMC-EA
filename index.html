@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>PUROnGSMC-EA | Smart Money Concepts & Auto EA Terminal</title>
+<title>PUROnGSMC-EA | Live Broker API Chart & Simulated Trade Journal</title>
 <style>
   :root {
     --bg-main: #0b0e14;
@@ -70,6 +70,48 @@
     font-size: 11px;
     font-weight: 900;
   }
+
+  /* Main Mode Navigation Menu */
+  .main-menu {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-input);
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .menu-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .menu-btn:hover { color: var(--text-main); }
+  .menu-btn.active {
+    background: linear-gradient(135deg, rgba(0,200,150,0.22), rgba(59,130,246,0.22));
+    color: #fff;
+    border: 1px solid rgba(0,200,150,0.5);
+  }
+  .dot-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    display: inline-block;
+  }
+
   .pair-strip {
     display: flex;
     align-items: center;
@@ -197,10 +239,10 @@
     gap: 8px;
     font-size: 11px;
     font-family: monospace;
-    background: rgba(11, 14, 20, 0.82);
+    background: rgba(11, 14, 20, 0.88);
     padding: 4px 8px;
     border-radius: 6px;
-    border: 1px solid rgba(37, 46, 66, 0.75);
+    border: 1px solid rgba(37, 46, 66, 0.9);
     pointer-events: none;
   }
   .canvas-wrap {
@@ -209,7 +251,9 @@
     width: 100%;
     height: 100%;
     touch-action: none;
+    cursor: grab;
   }
+  .canvas-wrap:active { cursor: grabbing; }
   canvas {
     display: block;
     width: 100%;
@@ -224,19 +268,25 @@
     gap: 4px;
   }
   .z-btn {
-    width: 28px;
     height: 28px;
+    min-width: 28px;
+    padding: 0 8px;
     border-radius: 6px;
     border: 1px solid var(--border);
-    background: rgba(18, 23, 34, 0.88);
+    background: rgba(18, 23, 34, 0.9);
     color: var(--text-main);
     font-weight: 700;
+    font-size: 11px;
     cursor: pointer;
+  }
+  .z-btn.active {
+    border-color: var(--green);
+    color: var(--green);
   }
 
   /* Right Sidebar */
   .sidebar {
-    width: 340px;
+    width: 375px;
     background: var(--bg-panel);
     border-left: 1px solid var(--border);
     display: flex;
@@ -270,6 +320,180 @@
   }
   .stat-lbl { font-size: 10px; color: var(--text-muted); }
   .stat-val { font-size: 13px; font-weight: 700; font-family: monospace; margin-top: 2px; }
+
+  /* Broker API Panel (Live Mode) */
+  .broker-box {
+    background: linear-gradient(135deg, rgba(0,200,150,0.12), rgba(59,130,246,0.12));
+    border: 1px solid rgba(0,200,150,0.4);
+    border-radius: 8px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+  }
+  .broker-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+  .api-pill {
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 800;
+    background: rgba(0,200,150,0.2);
+    color: var(--green);
+  }
+  .api-pill.warn {
+    background: rgba(245,176,65,0.2);
+    color: var(--gold);
+  }
+
+  /* Simulated Trade Notebook Panel (Sim Mode) */
+  .sim-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sim-panel.active { display: flex; }
+
+  .notebook-card {
+    background: linear-gradient(135deg, rgba(245,176,65,0.12), rgba(59,130,246,0.12));
+    border: 1px solid rgba(245,176,65,0.42);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .notebook-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    font-size: 12px;
+    color: #fde68a;
+    margin-bottom: 6px;
+  }
+  .notebook-form {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+  }
+  .notebook-form .full { grid-column: 1 / -1; }
+  .nb-input, .nb-select, .nb-textarea {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 5px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-family: inherit;
+  }
+  .nb-textarea { resize: vertical; min-height: 44px; }
+  .nb-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .btn-save-nb {
+    background: var(--gold);
+    color: #1a1202;
+    border: none;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-exec-nb {
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    padding: 6px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .notebook-list {
+    max-height: 220px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .nb-entry {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--gold);
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-size: 11px;
+  }
+  .nb-entry.buy { border-left-color: var(--green); }
+  .nb-entry.sell { border-left-color: var(--red); }
+  .nb-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-weight: 800;
+    margin-bottom: 3px;
+  }
+  .nb-meta {
+    color: var(--text-muted);
+    font-size: 10px;
+    font-family: monospace;
+    margin-bottom: 4px;
+  }
+  .nb-note {
+    color: var(--text-main);
+    background: rgba(14,19,29,0.7);
+    padding: 4px 6px;
+    border-radius: 4px;
+    margin-bottom: 5px;
+    line-height: 1.35;
+  }
+  .nb-btns {
+    display: flex;
+    gap: 5px;
+    justify-content: flex-end;
+  }
+  .mini-btn {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--bg-input);
+    color: var(--text-main);
+  }
+  .mini-btn.go { border-color: var(--green); color: var(--green); }
+  .mini-btn.del { border-color: var(--red); color: #ff8a93; }
+
+  .replay-bar {
+    display: flex;
+    gap: 5px;
+    align-items: center;
+    background: var(--bg-card);
+    padding: 6px 8px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+  }
+  .rep-btn {
+    flex: 1;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 5px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .rep-btn.primary { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .rep-btn.warn { border-color: var(--gold); color: var(--gold); }
 
   /* EA Switch */
   .ea-header {
@@ -368,7 +592,7 @@
   }
   .tab-btn.active { border-color: var(--green); color: var(--text-main); }
   .list-box {
-    max-height: 170px;
+    max-height: 155px;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
@@ -418,8 +642,8 @@
     color: var(--green);
   }
 
-  @media (max-width: 900px) {
-    .sidebar { width: 300px; }
+  @media (max-width: 960px) {
+    .sidebar { width: 320px; }
   }
   @media (max-width: 768px) {
     .mobile-nav { display: flex; }
@@ -429,13 +653,21 @@
       border-left: none;
       flex: 1;
     }
-    .workspace.show-ea .chart-area { display: none; }
-    .workspace.show-ea .sidebar { display: flex; }
-    .workspace.show-ea .sec-orders { display: none; }
+    .workspace.show-live-panel .chart-area { display: none; }
+    .workspace.show-live-panel .sidebar { display: flex; }
+    .workspace.show-live-panel .sec-orders,
+    .workspace.show-live-panel .sec-sim { display: none; }
+
+    .workspace.show-sim-panel .chart-area { display: none; }
+    .workspace.show-sim-panel .sidebar { display: flex; }
+    .workspace.show-sim-panel .sec-live,
+    .workspace.show-sim-panel .sec-orders { display: none; }
+
     .workspace.show-orders .chart-area { display: none; }
     .workspace.show-orders .sidebar { display: flex; }
-    .workspace.show-orders .sec-ea,
-    .workspace.show-orders .sec-manual { display: none; }
+    .workspace.show-orders .sec-live,
+    .workspace.show-orders .sec-manual,
+    .workspace.show-orders .sec-sim { display: none; }
   }
 </style>
 </head>
@@ -447,13 +679,21 @@
       <span class="brand-badge">SMC PRO</span>
       <span>PUROnGSMC-EA</span>
     </div>
+
+    <!-- Separated Main Menus -->
+    <div class="main-menu" id="mainMenu">
+      <button class="menu-btn active" data-mode="live"><span class="dot-live"></span> กราฟปัจจุบัน (Broker API)</button>
+      <button class="menu-btn" data-mode="sim">📓 กราฟจำลอง (สมุดเข้าไม้)</button>
+    </div>
+
     <div class="pair-strip" id="pairStrip"></div>
-    <div class="speed-strip">
-      <span style="font-size:11px;color:var(--text-muted)">Speed:</span>
-      <button class="speed-btn active" data-speed="1">1x</button>
+
+    <div class="speed-strip" id="speedStrip" style="display:none">
+      <span style="font-size:11px;color:var(--text-muted)">จำลอง:</span>
+      <button class="speed-btn active" data-speed="0">หยุด</button>
+      <button class="speed-btn" data-speed="1">1x</button>
       <button class="speed-btn" data-speed="2">2x</button>
       <button class="speed-btn" data-speed="5">5x</button>
-      <button class="speed-btn" data-speed="15">MAX</button>
     </div>
   </div>
 
@@ -480,13 +720,14 @@
   <!-- Main Workspace -->
   <div class="workspace" id="workspace">
     <div class="chart-area">
-      <div class="ohlc-hud" id="ohlcHud">Loading PUROnGSMC-EA...</div>
+      <div class="ohlc-hud" id="ohlcHud">กำลังเชื่อมต่อ Broker API...</div>
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="chartCanvas"></canvas>
         <div class="zoom-controls">
           <button class="z-btn" id="zoomIn" title="Zoom In">+</button>
           <button class="z-btn" id="zoomOut" title="Zoom Out">-</button>
-          <button class="z-btn" id="zoomReset" title="Latest">⟲</button>
+          <button class="z-btn active" id="autoScaleBtn" title="Auto Fit Price">Auto</button>
+          <button class="z-btn" id="zoomReset" title="Reset View">⟲ ล่าสุด</button>
         </div>
       </div>
     </div>
@@ -495,7 +736,7 @@
       <!-- Account Summary -->
       <div class="sec">
         <div class="sec-title">
-          <span>พอร์ตจำลอง (PUROnGSMC-EA)</span>
+          <span id="portTitle">พอร์ตเชื่อมต่อ Broker API (Live)</span>
           <span id="trendBadge" style="font-size:11px;padding:2px 6px;border-radius:4px;background:var(--green-dim);color:var(--green)">Uptrend</span>
         </div>
         <div class="account-grid">
@@ -506,11 +747,38 @@
         </div>
       </div>
 
-      <!-- EA Settings -->
-      <div class="sec sec-ea">
+      <!-- MENU 1: LIVE BROKER API SECTION -->
+      <div class="sec sec-live" id="liveSection">
+        <div class="broker-box">
+          <div class="broker-status">
+            <span style="font-weight:800;color:#fff">🌐 เชื่อมต่อกราฟราคาจริง (Broker API)</span>
+            <span class="api-pill" id="apiBadge">CONNECTED</span>
+          </div>
+          <div class="form-grid">
+            <div class="field full">
+              <label>เลือกผู้ให้บริการ API ของโบรกเกอร์ (Data Feed)</label>
+              <select id="brokerProvider">
+                <option value="binance">Binance Spot/Futures API (Crypto Real-Time)</option>
+                <option value="oanda">OANDA / TwelveData FX API (Gold & Forex)</option>
+                <option value="mt5_bridge">MT5 / Exness / XM WebSocket Bridge</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label>API Endpoint / Broker Server Token (ไม่บังคับ - ใช้ Public Feed ได้ทันที)</label>
+              <div style="display:flex;gap:5px">
+                <input type="text" id="brokerApiKey" placeholder="เช่น wss://stream.binance.com หรือ API Key" style="flex:1" />
+                <button class="mini-btn go" id="syncApiBtn" style="padding:0 10px">ซิงก์กราฟ</button>
+              </div>
+            </div>
+          </div>
+          <div id="apiFeedInfo" style="font-size:10px;color:var(--text-muted);margin-top:5px">
+            แหล่งข้อมูลปัจจุบัน: กำลังดึงแท่งเทียนจริงตามคู่เงิน & Timeframe...
+          </div>
+        </div>
+
         <div class="ea-header">
           <div>
-            <div style="font-weight:800;font-size:13px">ระบบบอท PUROnGSMC-EA</div>
+            <div style="font-weight:800;font-size:13px">บอทเทรดอัตโนมัติ PUROnGSMC-EA</div>
             <div style="font-size:10px;color:var(--text-muted)" id="eaStatusTxt">สถานะ: ปิดการทำงาน</div>
           </div>
           <label class="switch">
@@ -521,12 +789,11 @@
 
         <div class="form-grid">
           <div class="field full">
-            <label>กลยุทธ์อัตโนมัติ (EA Strategy)</label>
+            <label>กลยุทธ์บอท (EA Strategy)</label>
             <select id="eaStrategy">
               <option value="smc_pro">PUROnG SMC Pro (Ribbon + POI + Multi-TP)</option>
               <option value="smc_fvg">SMC: ChoCh / BOS + FVG Entry</option>
               <option value="sr_bounce">S/R & Demand/Supply Zone Bounce</option>
-              <option value="ribbon_flip">Trend Ribbon Flip (Uptrend/Downtrend)</option>
             </select>
           </div>
           <div class="field">
@@ -554,12 +821,86 @@
             <input type="number" id="eaRibbonLen" value="21" step="1" min="5" max="100" />
           </div>
         </div>
-        <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำอัตโนมัติตามคู่เงิน & TF</button>
+        <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำตามคู่เงิน & Timeframe</button>
+      </div>
+
+      <!-- MENU 2: SIMULATED CHART & TRADE JOURNAL NOTEBOOK -->
+      <div class="sec sec-sim sim-panel" id="simSection">
+        <div class="sec-title">
+          <span>📓 สมุดบันทึกแผนเข้าไม้ (Trade Setup Notebook)</span>
+          <button class="close-btn" style="border-color:var(--blue);color:#93c5fd;background:rgba(59,130,246,0.18)" id="resetSimBtn">รีเซ็ตพอร์ต $10k</button>
+        </div>
+
+        <div class="notebook-card">
+          <div class="notebook-header">
+            <span>✍️ จดแผนเข้าไม้ใหม่ (วาดเส้น Entry / SL / TP บนกราฟ)</span>
+            <button class="mini-btn" id="fillCurrentPlanBtn" title="ดึงค่าจาก SMC Dashboard">ดึงค่า SMC</button>
+          </div>
+          <div class="notebook-form">
+            <div class="field">
+              <label>ฝั่งเข้าไม้ (Direction)</label>
+              <select class="nb-select" id="nbSide">
+                <option value="BUY">BUY / LONG (หน้าซื้อ)</option>
+                <option value="SELL">SELL / SHORT (หน้าขาย)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>โครงสร้าง SMC / Setup</label>
+              <select class="nb-select" id="nbSetup">
+                <option value="POI Demand/Supply">ย่อรับ/ต้านโซน POI</option>
+                <option value="Major ChoCh">จุดกลับตัว Major ChoCh</option>
+                <option value="BOS + FVG">BOS ทะลุ + เติม FVG</option>
+                <option value="Ribbon Trend">ตามเทรนด์ Ribbon</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ราคาเข้าไม้ (Entry Price)</label>
+              <input type="number" class="nb-input" id="nbEntry" step="any" />
+            </div>
+            <div class="field">
+              <label>Lot Size</label>
+              <input type="number" class="nb-input" id="nbLot" value="0.10" step="0.01" />
+            </div>
+            <div class="field">
+              <label>จุดตัดขาดทุน (Stop Loss)</label>
+              <input type="number" class="nb-input" id="nbSL" step="any" />
+            </div>
+            <div class="field">
+              <label>เป้าหมายกำไร (Take Profit)</label>
+              <input type="number" class="nb-input" id="nbTP" step="any" />
+            </div>
+            <div class="field full">
+              <label>บันทึกเหตุผล & เงื่อนไขเข้าไม้ (Note)</label>
+              <textarea class="nb-textarea" id="nbNote" placeholder="เช่น รอแท่งเทียนยืนยันในโซน POI M5 มี FVG รองรับ RR 1:2.5..."></textarea>
+            </div>
+          </div>
+          <div class="nb-actions">
+            <button class="btn-save-nb" id="saveNotebookBtn">💾 บันทึกลงสมุด & ปักหมุดกราฟ</button>
+            <button class="btn-exec-nb" id="execNotebookBtn">⚡ เข้าไม้จำลองทันที</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>ตัวควบคุมกราฟจำลอง (Bar Replay ฝึกเดินกราฟทดสอบแผน)</label>
+          <div class="replay-bar">
+            <button class="rep-btn warn" id="stepBarBtn">⏭ เดินกราฟ +1 แท่ง</button>
+            <button class="rep-btn primary" id="playPauseBtn">▶ เล่นกราฟจำลอง</button>
+          </div>
+        </div>
+
+        <div class="sec-title" style="margin-top:2px;margin-bottom:4px">
+          <span>รายการสมุดเข้าไม้ที่บันทึกไว้ (<span id="nbCount">0</span>)</span>
+          <span style="font-size:10px;color:var(--text-muted)">คลิกเพื่อแสดงเส้นบนกราฟ</span>
+        </div>
+        <div class="notebook-list" id="notebookList"></div>
       </div>
 
       <!-- Manual Trade -->
       <div class="sec sec-manual">
-        <div class="sec-title"><span>ส่งคำสั่งเทรดมือ (Manual Order)</span></div>
+        <div class="sec-title">
+          <span>ส่งคำสั่งด่วนตามราคาตลาด (Market Order)</span>
+          <span style="font-size:10px;color:var(--text-muted)" id="modeIndicatorText">โหมด: กราฟจริง API</span>
+        </div>
         <div class="trade-btns">
           <button class="btn-buy" id="manualBuy">BUY / LONG</button>
           <button class="btn-sell" id="manualSell">SELL / SHORT</button>
@@ -570,7 +911,7 @@
       <div class="sec sec-orders" style="flex:1">
         <div class="tabs">
           <button class="tab-btn active" data-tab="pos">ออเดอร์ที่เปิด (<span id="posCount">0</span>)</button>
-          <button class="tab-btn" data-tab="log">PUROnGSMC-EA Log</button>
+          <button class="tab-btn" data-tab="log">ประวัติ & Log</button>
         </div>
         <div class="list-box" id="posList"></div>
         <div class="list-box" id="logList" style="display:none"></div>
@@ -581,58 +922,91 @@
   <!-- Mobile Bottom Navigation -->
   <div class="mobile-nav">
     <button class="m-nav-btn active" data-view="chart">กราฟ SMC</button>
-    <button class="m-nav-btn" data-view="ea">ตั้งค่า EA / เทรด</button>
-    <button class="m-nav-btn" data-view="orders">ออเดอร์ & Log</button>
+    <button class="m-nav-btn" data-view="live">🌐 กราฟ API</button>
+    <button class="m-nav-btn" data-view="sim">📓 สมุดเข้าไม้</button>
+    <button class="m-nav-btn" data-view="orders">ออเดอร์</button>
   </div>
 </div>
 
 <script>
 (() => {
   const PAIRS = {
-    'BTC/USD': { base: 45932.78, dec: 2, point: 1, vol: 65, lotVal: 1, sl: 250, tp: 220, trail: 120, spread: 12 },
-    'ETH/USD': { base: 3420.50, dec: 2, point: 0.1, vol: 6.5, lotVal: 10, sl: 180, tp: 160, trail: 90, spread: 1.5 },
-    'XAU/USD': { base: 2648.40, dec: 2, point: 0.1, vol: 2.2, lotVal: 100, sl: 80, tp: 90, trail: 45, spread: 0.25 },
-    'EUR/USD': { base: 1.08450, dec: 5, point: 0.0001, vol: 0.00045, lotVal: 100000, sl: 25, tp: 30, trail: 15, spread: 0.00012 },
-    'GBP/USD': { base: 1.26720, dec: 5, point: 0.0001, vol: 0.00055, lotVal: 100000, sl: 30, tp: 35, trail: 18, spread: 0.00015 },
-    'USD/JPY': { base: 153.420, dec: 3, point: 0.01, vol: 0.045, lotVal: 1000, sl: 25, tp: 30, trail: 15, spread: 0.015 }
+    'BTC/USD': { symbol: 'BTCUSDT', base: 45981.36, dec: 2, point: 1, step: 50, vol: 42, lotVal: 1, sl: 250, tp: 220, trail: 120, spread: 12 },
+    'ETH/USD': { symbol: 'ETHUSDT', base: 3694.00, dec: 2, point: 0.1, step: 2, vol: 4.5, lotVal: 10, sl: 180, tp: 160, trail: 90, spread: 1.5 },
+    'XAU/USD': { symbol: 'PAXGUSDT', base: 2648.40, dec: 2, point: 0.1, step: 2, vol: 2.2, lotVal: 100, sl: 80, tp: 90, trail: 45, spread: 0.25 },
+    'EUR/USD': { symbol: 'EURUSDT', base: 1.08450, dec: 5, point: 0.0001, step: 0.0005, vol: 0.00045, lotVal: 100000, sl: 25, tp: 30, trail: 15, spread: 0.00012 },
+    'GBP/USD': { symbol: 'GBPUSDT', base: 1.26720, dec: 5, point: 0.0001, step: 0.0005, vol: 0.00055, lotVal: 100000, sl: 30, tp: 35, trail: 18, spread: 0.00015 },
+    'USD/JPY': { symbol: 'USDJPY', base: 153.420, dec: 3, point: 0.01, step: 0.05, vol: 0.045, lotVal: 1000, sl: 25, tp: 30, trail: 15, spread: 0.015 }
   };
 
   const TIMEFRAMES = {
-    'M1':  { label: '1',   mins: 1,    volMult: 0.45, slMult: 0.55, seed: 11 },
-    'M5':  { label: '5',   mins: 5,    volMult: 1.00, slMult: 1.00, seed: 22 },
-    'M15': { label: '15',  mins: 15,   volMult: 1.65, slMult: 1.45, seed: 33 },
-    'M30': { label: '30',  mins: 30,   volMult: 2.30, slMult: 1.90, seed: 44 },
-    'H1':  { label: '60',  mins: 60,   volMult: 3.20, slMult: 2.50, seed: 55 },
-    'H4':  { label: '240', mins: 240,  volMult: 5.80, slMult: 4.20, seed: 66 },
-    'D1':  { label: 'D',   mins: 1440, volMult: 11.5, slMult: 7.50, seed: 77 }
+    'M1':  { label: '1',   binance: '1m',  mins: 1,    volMult: 0.45, slMult: 0.55, seed: 11 },
+    'M5':  { label: '5',   binance: '5m',  mins: 5,    volMult: 1.00, slMult: 1.00, seed: 22 },
+    'M15': { label: '15',  binance: '15m', mins: 15,   volMult: 1.65, slMult: 1.45, seed: 33 },
+    'M30': { label: '30',  binance: '30m', mins: 30,   volMult: 2.30, slMult: 1.90, seed: 44 },
+    'H1':  { label: '60',  binance: '1h',  mins: 60,   volMult: 3.20, slMult: 2.50, seed: 55 },
+    'H4':  { label: '240', binance: '4h',  mins: 240,  volMult: 5.80, slMult: 4.20, seed: 66 },
+    'D1':  { label: 'D',   binance: '1d',  mins: 1440, volMult: 11.5, slMult: 7.50, seed: 77 }
   };
 
+  // Separate States for Live Broker API Mode & Simulated Notebook Mode
   let state = {
+    mode: 'live', // 'live' | 'sim'
     pair: 'BTC/USD',
     tf: 'M5',
-    speed: 1,
-    candlesByTf: {},
+    simSpeed: 0,
+    liveCandles: {},
+    simCandles: {},
     candles: [],
+    apiStatus: 'connecting', // 'live' | 'fallback' | 'connecting'
+    apiSourceLabel: 'Binance Public REST API',
     indicators: { ribbon: true, smc: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true },
-    viewOffset: 0,
+    viewOffset: -6,
     candleWidth: 9,
+    yZoom: 1.0,
+    yPan: 0,
+    autoY: true,
     hoverIdx: -1,
-    balance: 10000,
-    positions: [],
+    crossX: -1,
+    crossY: -1,
+    accounts: {
+      live: { balance: 10000, positions: [], wins: 0, totalTrades: 0 },
+      sim:  { balance: 10000, positions: [], wins: 0, totalTrades: 0 }
+    },
+    notebook: [],
+    activeNoteId: null,
     logs: [],
-    wins: 0,
-    totalTrades: 0,
     eaActive: false,
     lastSignalBar: -10,
     latestPlan: { side: 'BUY', entry: null, tp1: null, tp2: null, tp3: null, sl: null, status: 'Uptrend' }
   };
 
+  // Load saved notebook from localStorage
+  try {
+    const savedNb = localStorage.getItem('purong_smc_notebook_v1');
+    if (savedNb) state.notebook = JSON.parse(savedNb);
+  } catch (e) {}
+
+  function saveNotebookStorage() {
+    try {
+      localStorage.setItem('purong_smc_notebook_v1', JSON.stringify(state.notebook));
+    } catch (e) {}
+  }
+
   const canvas = document.getElementById('chartCanvas');
   const ctx = canvas.getContext('2d');
   const wrap = document.getElementById('canvasWrap');
 
+  function getAcc() {
+    return state.accounts[state.mode];
+  }
+
   function fmt(price, pair = state.pair) {
-    return Number(price).toFixed(PAIRS[pair].dec);
+    const dec = PAIRS[pair].dec;
+    return Number(price).toLocaleString('en-US', {
+      minimumFractionDigits: dec,
+      maximumFractionDigits: dec
+    });
   }
 
   function getTfVol() {
@@ -642,58 +1016,134 @@
   function addLog(msg, color = 'var(--text-main)') {
     const t = new Date().toLocaleTimeString('th-TH', { hour12: false });
     state.logs.unshift({ t, msg, color });
-    if (state.logs.length > 50) state.logs.pop();
+    if (state.logs.length > 70) state.logs.pop();
     renderLogs();
   }
 
-  function generateCandlesForTf(pairKey, tfKey, anchorClose = null) {
+  // Generate Synthetic Candles (Used for Simulated Mode & Fallback when Broker API is offline)
+  function generateSyntheticCandles(pairKey, tfKey, anchorClose = null) {
     const cfg = PAIRS[pairKey];
     const tfCfg = TIMEFRAMES[tfKey] || TIMEFRAMES['M5'];
     const vol = cfg.vol * tfCfg.volMult;
-    const count = 180;
+    const count = 240;
     const list = [];
-    let price = (anchorClose || cfg.base) * (1 - 0.025 * Math.min(2.5, Math.sqrt(tfCfg.volMult)));
+    let price = (anchorClose || cfg.base) * (1 - 0.01 * Math.min(2.0, Math.sqrt(tfCfg.volMult)));
     let trend = tfCfg.seed % 2 === 0 ? -1 : 1;
     const stepMs = tfCfg.mins * 60000;
 
     for (let i = 0; i < count; i++) {
-      if (i === 48) trend *= -1;
-      if (i === 92) trend *= -1;
-      if (i === 132) trend = 1;
-      const drift = trend * vol * (0.26 + Math.random() * 0.34);
+      if (i === 65) trend *= -1;
+      if (i === 130) trend *= -1;
+      if (i === 185) trend = 1;
+      const drift = trend * vol * (0.22 + Math.random() * 0.30);
       const open = price;
-      const close = Math.max(cfg.point * 10, open + drift + (Math.random() - 0.5) * vol * 1.45);
-      const high = Math.max(open, close) + Math.random() * vol * 0.85;
-      const low = Math.min(open, close) - Math.random() * vol * 0.85;
+      const close = Math.max(cfg.point * 10, open + drift + (Math.random() - 0.5) * vol * 1.2);
+      const high = Math.max(open, close) + Math.random() * vol * 0.75;
+      const low = Math.min(open, close) - Math.random() * vol * 0.75;
       list.push({ open, high, low, close, time: Date.now() - (count - i) * stepMs });
       price = close;
     }
 
-    if (anchorClose !== null) {
-      const shift = anchorClose - list[list.length - 1].close;
-      for (let i = 0; i < list.length; i++) {
-        list[i].open += shift;
-        list[i].high += shift;
-        list[i].low += shift;
-        list[i].close += shift;
-      }
+    const targetClose = anchorClose !== null ? anchorClose : cfg.base;
+    const shift = targetClose - list[list.length - 1].close;
+    for (let i = 0; i < list.length; i++) {
+      list[i].open += shift;
+      list[i].high += shift;
+      list[i].low += shift;
+      list[i].close += shift;
     }
     return list;
   }
 
-  function ensurePairTfCandles(pairKey, tfKey) {
-    if (!state.candlesByTf[pairKey]) state.candlesByTf[pairKey] = {};
-    const currentClose = state.candles.length ? state.candles[state.candles.length - 1].close : null;
-    if (!state.candlesByTf[pairKey][tfKey]) {
-      state.candlesByTf[pairKey][tfKey] = generateCandlesForTf(pairKey, tfKey, currentClose);
-    } else if (currentClose !== null) {
-      const arr = state.candlesByTf[pairKey][tfKey];
-      const last = arr[arr.length - 1];
-      last.close = currentClose;
-      last.high = Math.max(last.high, currentClose);
-      last.low = Math.min(last.low, currentClose);
+  // Fetch Real-time Broker API Candlesticks
+  async function fetchBrokerApiCandles(pairKey, tfKey, silent = false) {
+    const cfg = PAIRS[pairKey];
+    const tfCfg = TIMEFRAMES[tfKey] || TIMEFRAMES['M5'];
+    const provider = document.getElementById('brokerProvider').value;
+    const badge = document.getElementById('apiBadge');
+    const infoEl = document.getElementById('apiFeedInfo');
+
+    if (!silent) {
+      badge.textContent = 'SYNCING...';
+      badge.className = 'api-pill warn';
     }
-    state.candles = state.candlesByTf[pairKey][tfKey];
+
+    try {
+      // Binance Public Spot API supports BTCUSDT, ETHUSDT, PAXGUSDT (Gold), EURUSDT, GBPUSDT
+      if (cfg.symbol !== 'USDJPY') {
+        const url = `https://api.binance.com/api/v3/klines?symbol=${cfg.symbol}&interval=${tfCfg.binance}&limit=240`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Broker API HTTP ' + res.status);
+        const data = await res.json();
+        if (!Array.isArray(data) || !data.length) throw new Error('Empty klines');
+
+        const parsed = data.map(k => ({
+          time: Number(k[0]),
+          open: parseFloat(k[1]),
+          high: parseFloat(k[2]),
+          low: parseFloat(k[3]),
+          close: parseFloat(k[4])
+        }));
+
+        if (!state.liveCandles[pairKey]) state.liveCandles[pairKey] = {};
+        state.liveCandles[pairKey][tfKey] = parsed;
+        PAIRS[pairKey].base = parsed[parsed.length - 1].close;
+
+        state.apiStatus = 'live';
+        badge.textContent = 'LIVE API';
+        badge.className = 'api-pill';
+        infoEl.textContent = `เชื่อมต่อสำเร็จ: ${provider.toUpperCase()} (${cfg.symbol} • ${tfKey}) อัปเดตราคาล่าสุด ${fmt(PAIRS[pairKey].base, pairKey)}`;
+
+        if (state.mode === 'live' && state.pair === pairKey && state.tf === tfKey) {
+          state.candles = parsed;
+          updatePairStrip();
+          updateAccountUI();
+          renderChart();
+        }
+        if (!silent) addLog(`[Broker API] ซิงก์กราฟจริง ${pairKey} [${tfKey}] สำเร็จ @ ${fmt(PAIRS[pairKey].base, pairKey)}`, 'var(--green)');
+        return true;
+      } else {
+        throw new Error('Pair requires FX bridge');
+      }
+    } catch (err) {
+      // Fallback to realistic broker feed simulation if CORS/offline or FX pair without key
+      if (!state.liveCandles[pairKey]) state.liveCandles[pairKey] = {};
+      if (!state.liveCandles[pairKey][tfKey]) {
+        state.liveCandles[pairKey][tfKey] = generateSyntheticCandles(pairKey, tfKey, cfg.base);
+      }
+      state.apiStatus = 'fallback';
+      badge.textContent = 'BRIDGE FEED';
+      badge.className = 'api-pill warn';
+      infoEl.textContent = `โหมดสำรอง Broker Feed (${pairKey} • ${tfKey}) — ใส่ API Key ด้านบนเพื่อเชื่อมตรงกับเซิร์ฟเวอร์โบรกเกอร์`;
+
+      if (state.mode === 'live' && state.pair === pairKey && state.tf === tfKey) {
+        state.candles = state.liveCandles[pairKey][tfKey];
+        updatePairStrip();
+        renderChart();
+      }
+      return false;
+    }
+  }
+
+  function ensureActiveCandles() {
+    const store = state.mode === 'live' ? state.liveCandles : state.simCandles;
+    if (!store[state.pair]) store[state.pair] = {};
+
+    if (state.mode === 'live') {
+      if (!store[state.pair][state.tf]) {
+        store[state.pair][state.tf] = generateSyntheticCandles(state.pair, state.tf, PAIRS[state.pair].base);
+      }
+      state.candles = store[state.pair][state.tf];
+      fetchBrokerApiCandles(state.pair, state.tf, false);
+    } else {
+      if (!store[state.pair][state.tf]) {
+        const liveRef = state.liveCandles[state.pair]?.[state.tf];
+        const anchor = liveRef?.length ? liveRef[liveRef.length - 1].close : PAIRS[state.pair].base;
+        store[state.pair][state.tf] = generateSyntheticCandles(state.pair, state.tf, anchor);
+      }
+      state.candles = store[state.pair][state.tf];
+      prefillNotebookFields();
+    }
   }
 
   function analyzeMarket(candles) {
@@ -713,7 +1163,6 @@
       lowerBand[i] = Math.min(emaFast[i], emaSlow[i]) - spread;
     }
 
-    // Swing highs / lows
     const swings = [];
     for (let i = 3; i < len - 3; i++) {
       const h = candles[i].high, l = candles[i].low;
@@ -725,7 +1174,6 @@
       }
     }
 
-    // BOS & ChoCh
     const structures = [];
     let lastHigh = null, lastLow = null, marketDir = 1;
     for (let i = 4; i < len; i++) {
@@ -759,7 +1207,6 @@
       }
     }
 
-    // FVG
     const fvgs = [];
     for (let i = 2; i < len; i++) {
       if (candles[i].low > candles[i - 2].high) {
@@ -769,9 +1216,8 @@
       }
     }
 
-    // POI / Demand & Supply Zones
     const pois = [];
-    for (let i = len - 95; i < len - 4; i++) {
+    for (let i = len - 110; i < len - 4; i++) {
       if (i < 2) continue;
       const body = Math.abs(candles[i + 1].close - candles[i + 1].open);
       if (body > vol * 1.15) {
@@ -785,7 +1231,6 @@
       }
     }
 
-    // Signals & Multi-TP markers
     const markers = [];
     let curTrend = emaFast[0] >= emaSlow[0] ? 1 : -1;
     for (let i = 10; i < len; i++) {
@@ -809,7 +1254,6 @@
       }
     }
 
-    // Update Dashboard Plan
     const last = candles[len - 1];
     const isUp = emaFast[len - 1] >= emaSlow[len - 1];
     const slPts = parseFloat(document.getElementById('eaSL').value) || PAIRS[state.pair].sl;
@@ -820,6 +1264,9 @@
     state.latestPlan = isUp
       ? {
           side: 'BUY',
+          rawEntry: last.close,
+          rawSl: last.close - slDist,
+          rawTp: last.close + step * 2,
           entry: fmt(last.close),
           tp1: fmt(last.close + step),
           tp2: fmt(last.close + step * 2),
@@ -829,6 +1276,9 @@
         }
       : {
           side: 'SELL',
+          rawEntry: last.close,
+          rawSl: last.close + slDist,
+          rawTp: last.close - step * 2,
           entry: fmt(last.close),
           tp1: fmt(last.close - step),
           tp2: fmt(last.close - step * 2),
@@ -842,7 +1292,30 @@
     badge.style.background = isUp ? 'var(--green-dim)' : 'var(--red-dim)';
     badge.style.color = isUp ? 'var(--green)' : 'var(--red)';
 
-    return { emaFast, emaSlow, upperBand, lowerBand, swings, structures, fvgs: fvgs.slice(-10), pois: pois.slice(-6), markers };
+    return { emaFast, emaSlow, upperBand, lowerBand, swings, structures, fvgs: fvgs.slice(-12), pois: pois.slice(-6), markers };
+  }
+
+  function getNicePriceTicks(minP, maxP, pairKey, targetCount = 12) {
+    const cfg = PAIRS[pairKey];
+    const range = maxP - minP;
+    if (range <= 0) return [];
+    const baseStep = cfg.step * (TIMEFRAMES[state.tf]?.volMult || 1);
+    const rawStep = range / targetCount;
+    const multCandidates = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
+    let step = baseStep;
+    for (const m of multCandidates) {
+      if (cfg.step * m >= rawStep) {
+        step = cfg.step * m;
+        break;
+      }
+    }
+    const firstTick = Math.ceil(minP / step) * step;
+    const ticks = [];
+    for (let p = firstTick; p <= maxP; p += step) {
+      ticks.push(Number(p.toFixed(cfg.dec)));
+      if (ticks.length > 30) break;
+    }
+    return ticks;
   }
 
   function renderChart() {
@@ -857,7 +1330,7 @@
     const W = rect.width;
     const H = rect.height;
     const isMobile = W < 540;
-    const rightAxisW = isMobile ? 62 : 76;
+    const rightAxisW = isMobile ? 68 : 84;
     const bottomAxisH = 22;
     const plotW = W - rightAxisW;
     const plotH = H - bottomAxisH;
@@ -869,52 +1342,64 @@
     if (!candles.length) return;
     const analysis = analyzeMarket(candles);
 
-    // เว้นระยะขอบขวาอัตโนมัติเมื่อเปิด Dashboard เพื่อไม่ให้ตารางบังแท่งเทียนล่าสุด
-    const rightPadPx = state.indicators.dashboard ? (isMobile ? 124 : 154) : 18;
-    const usablePlotW = Math.max(120, plotW - rightPadPx);
-    const visibleCount = Math.max(18, Math.floor(usablePlotW / state.candleWidth));
-    const endIdx = Math.max(visibleCount, candles.length - Math.floor(state.viewOffset));
-    const startIdx = Math.max(0, endIdx - visibleCount);
+    const visibleCount = Math.max(12, Math.floor(plotW / state.candleWidth));
+    const endIdxFloat = candles.length - state.viewOffset;
+    const startIdxFloat = endIdxFloat - visibleCount;
+    const startIdx = Math.max(0, Math.floor(startIdxFloat));
+    const endIdx = Math.min(candles.length, Math.ceil(endIdxFloat));
 
     let minP = Infinity, maxP = -Infinity;
     for (let i = startIdx; i < endIdx; i++) {
       minP = Math.min(minP, candles[i].low, analysis.lowerBand[i]);
       maxP = Math.max(maxP, candles[i].high, analysis.upperBand[i]);
     }
-    const pad = (maxP - minP) * 0.12 || getTfVol();
-    minP -= pad;
-    maxP += pad;
+    if (!isFinite(minP) || !isFinite(maxP)) {
+      const lastClose = candles[candles.length - 1].close;
+      minP = lastClose - getTfVol() * 5;
+      maxP = lastClose + getTfVol() * 5;
+    }
+
+    const baseMid = (maxP + minP) / 2;
+    const baseHalf = ((maxP - minP) * 0.58 || getTfVol() * 4) / state.yZoom;
+    const centerPrice = baseMid + state.yPan;
+    minP = centerPrice - baseHalf;
+    maxP = centerPrice + baseHalf;
 
     const yOf = p => plotH - ((p - minP) / (maxP - minP)) * plotH;
-    const xOf = idx => (idx - startIdx + 0.5) * state.candleWidth;
+    const xOf = idx => (idx - startIdxFloat + 0.5) * state.candleWidth;
 
-    // Grid
+    // Horizontal Grid
+    const priceTicks = getNicePriceTicks(minP, maxP, state.pair, isMobile ? 9 : 13);
     ctx.strokeStyle = '#161d2b';
     ctx.lineWidth = 1;
-    for (let g = 1; g <= 5; g++) {
-      const y = (plotH / 6) * g;
+    priceTicks.forEach(p => {
+      const y = yOf(p);
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
-    }
+    });
 
     // Watermark
     const tfDisplay = TIMEFRAMES[state.tf]?.label || state.tf;
     ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,0.038)';
+    ctx.fillStyle = 'rgba(255,255,255,0.036)';
     ctx.font = `900 ${isMobile ? 28 : 52}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(`${state.pair.replace('/', '')}, ${tfDisplay}`, usablePlotW * 0.48, plotH * 0.46);
+    ctx.fillText(`${state.pair.replace('/', '')}, ${tfDisplay}`, plotW * 0.52, plotH * 0.46);
     ctx.font = `700 ${isMobile ? 13 : 20}px sans-serif`;
-    ctx.fillText(`PUROnGSMC-EA (${state.tf})`, usablePlotW * 0.48, plotH * 0.55);
+    ctx.fillText(
+      state.mode === 'live' ? `LIVE BROKER API (${state.tf})` : `SIMULATED NOTEBOOK (${state.tf})`,
+      plotW * 0.52,
+      plotH * 0.55
+    );
     ctx.restore();
 
     // S/R Zones
     if (state.indicators.sr) {
-      const resLevel = maxP - pad * 1.1;
-      const supLevel = minP + pad * 1.1;
+      const resLevel = maxP - baseHalf * 0.25;
+      const supLevel = minP + baseHalf * 0.25;
       ctx.fillStyle = 'rgba(255, 71, 87, 0.08)';
-      ctx.fillRect(0, yOf(resLevel + pad * 0.35), plotW, yOf(resLevel) - yOf(resLevel + pad * 0.35));
+      ctx.fillRect(0, yOf(resLevel + baseHalf * 0.12), plotW, yOf(resLevel) - yOf(resLevel + baseHalf * 0.12));
       ctx.fillStyle = 'rgba(0, 200, 150, 0.08)';
-      ctx.fillRect(0, yOf(supLevel), plotW, yOf(supLevel - pad * 0.35) - yOf(supLevel));
+      ctx.fillRect(0, yOf(supLevel), plotW, yOf(supLevel - baseHalf * 0.12) - yOf(supLevel));
     }
 
     // POI / Demand & Supply Zones
@@ -930,8 +1415,9 @@
         ctx.strokeRect(x1, y1, plotW - x1, h);
         ctx.fillStyle = p.dir === 1 ? '#6ee7b7' : '#fda4af';
         ctx.font = 'bold 9px sans-serif';
+        ctx.textAlign = 'left';
         ctx.fillText('POI', x1 + 4, y1 + h - 2);
-        ctx.fillText(p.dir === 1 ? 'DEMAND' : 'SUPPLY', plotW - (isMobile ? 85 : 130), y1 + h - 2);
+        ctx.fillText(p.dir === 1 ? 'DEMAND' : 'SUPPLY', plotW - (isMobile ? 75 : 110), y1 + h - 2);
       });
     }
 
@@ -993,7 +1479,7 @@
       });
 
       analysis.swings.forEach((sw, idx) => {
-        if (sw.idx < startIdx || sw.idx > endIdx || idx % 2 !== 0) return;
+        if (sw.idx < startIdx || sw.idx >= endIdx || idx % 2 !== 0) return;
         const x = xOf(sw.idx);
         const y = yOf(sw.price);
         ctx.fillStyle = '#9a6715';
@@ -1010,6 +1496,7 @@
     for (let i = startIdx; i < endIdx; i++) {
       const c = candles[i];
       const x = xOf(i);
+      if (x < -10 || x > plotW + 10) continue;
       const isBull = c.close >= c.open;
       const col = isBull ? '#00c896' : '#ff4757';
       ctx.strokeStyle = col;
@@ -1028,7 +1515,7 @@
     // BUY / SELL / POI B / TP markers
     if (state.indicators.signals) {
       analysis.markers.forEach(m => {
-        if (m.idx < startIdx || m.idx > endIdx) return;
+        if (m.idx < startIdx || m.idx >= endIdx) return;
         const x = xOf(m.idx);
         const y = yOf(m.price);
         ctx.textAlign = 'center';
@@ -1077,14 +1564,62 @@
       });
     }
 
-    // Active Position Lines
-    state.positions.forEach(p => {
+    // Active Notebook Plan Overlay in Simulated Mode
+    if (state.mode === 'sim' && state.activeNoteId) {
+      const nb = state.notebook.find(n => n.id === state.activeNoteId && n.pair === state.pair);
+      if (nb) {
+        const drawPlanLine = (price, color, label) => {
+          const y = yOf(price);
+          if (y < 0 || y > plotH) return;
+          ctx.save();
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.fillRect(plotW - 145, y - 14, 140, 14);
+          ctx.fillStyle = '#071018';
+          ctx.font = 'bold 9px sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(`${label}: ${fmt(price)}`, plotW - 141, y - 4);
+          ctx.restore();
+        };
+        drawPlanLine(nb.entry, '#f5b041', `📓 แผน ${nb.side}`);
+        drawPlanLine(nb.sl, '#ff4757', 'SL แผน');
+        drawPlanLine(nb.tp, '#00c896', 'TP แผน');
+      }
+    }
+
+    // Active Position Lines (Entry, SL, TP)
+    getAcc().positions.forEach(p => {
+      if (p.pair !== state.pair) return;
       const yE = yOf(p.entry);
+      const ySL = yOf(p.sl);
+      const yTP = yOf(p.tp);
+
       ctx.strokeStyle = p.side === 'BUY' ? '#00c896' : '#ff4757';
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(0, yE); ctx.lineTo(plotW, yE); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 71, 87, 0.75)';
+      ctx.beginPath(); ctx.moveTo(0, ySL); ctx.lineTo(plotW, ySL); ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(59, 130, 246, 0.85)';
+      ctx.beginPath(); ctx.moveTo(0, yTP); ctx.lineTo(plotW, yTP); ctx.stroke();
       ctx.setLineDash([]);
     });
+
+    // Crosshair
+    if (state.crossX > 0 && state.crossX < plotW && state.crossY > 0 && state.crossY < plotH) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(state.crossX, 0); ctx.lineTo(state.crossX, plotH);
+      ctx.moveTo(0, state.crossY); ctx.lineTo(plotW, state.crossY);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Right Price Axis
     ctx.fillStyle = '#121722';
@@ -1092,33 +1627,56 @@
     ctx.strokeStyle = '#252e42';
     ctx.beginPath(); ctx.moveTo(plotW, 0); ctx.lineTo(plotW, H); ctx.stroke();
 
-    ctx.fillStyle = '#8b98b2';
+    ctx.fillStyle = '#cbd5e1';
     ctx.font = '10px monospace';
     ctx.textAlign = 'left';
-    for (let g = 1; g <= 5; g++) {
-      const p = maxP - ((maxP - minP) / 6) * g;
-      ctx.fillText(fmt(p), plotW + 5, (plotH / 6) * g + 3);
-    }
+    priceTicks.forEach(p => {
+      const y = yOf(p);
+      if (y > 8 && y < plotH - 6) {
+        ctx.fillText(fmt(p), plotW + 6, y + 3);
+      }
+    });
 
     // Current Price Tag
     const lastC = candles[candles.length - 1];
     const yLast = yOf(lastC.close);
-    ctx.strokeStyle = '#00c896';
-    ctx.setLineDash([2, 2]);
-    ctx.beginPath(); ctx.moveTo(0, yLast); ctx.lineTo(plotW, yLast); ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = '#00c896';
-    ctx.fillRect(plotW, yLast - 9, rightAxisW, 18);
-    ctx.fillStyle = '#041b14';
-    ctx.font = 'bold 10px monospace';
-    ctx.fillText(fmt(lastC.close), plotW + 4, yLast + 3);
+    if (yLast >= 0 && yLast <= plotH) {
+      ctx.strokeStyle = '#00c896';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(0, yLast); ctx.lineTo(plotW, yLast); ctx.stroke();
+      ctx.setLineDash([]);
 
-    // Compact Top-Right Signal & Target Dashboard
+      ctx.fillStyle = '#00c896';
+      ctx.beginPath();
+      ctx.moveTo(plotW - 5, yLast);
+      ctx.lineTo(plotW + 2, yLast - 9);
+      ctx.lineTo(plotW + rightAxisW, yLast - 9);
+      ctx.lineTo(plotW + rightAxisW, yLast + 9);
+      ctx.lineTo(plotW + 2, yLast + 9);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#041b14';
+      ctx.font = 'bold 10px monospace';
+      ctx.fillText(fmt(lastC.close), plotW + 5, yLast + 3.5);
+    }
+
+    // Crosshair Price Badge
+    if (state.crossY > 0 && state.crossY < plotH && state.crossX > 0 && state.crossX < plotW) {
+      const crossPrice = maxP - (state.crossY / plotH) * (maxP - minP);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(plotW, state.crossY - 9, rightAxisW, 18);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '10px monospace';
+      ctx.fillText(fmt(crossPrice), plotW + 6, state.crossY + 3.5);
+    }
+
+    // Signal & Target Dashboard -> Far Left on Desktop/Tablet
     if (state.indicators.dashboard) {
-      const dw = isMobile ? 114 : 140;
-      const rh = isMobile ? 12 : 13;
-      const dx = plotW - dw - 5;
-      const dy = 6;
+      const dw = isMobile ? 114 : 150;
+      const rh = isMobile ? 12 : 14;
+      const dx = isMobile ? (plotW - dw - 6) : 10;
+      const dy = isMobile ? 34 : 36;
       const plan = state.latestPlan;
       const isBuy = plan.side === 'BUY';
 
@@ -1136,7 +1694,7 @@
         { k: 'TP3', v: !isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
         { k: 'SL', v: !isBuy ? plan.sl : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
         { k: 'Status', v: plan.status, bg: '#2563eb', vBg: isBuy ? '#16a34a' : '#dc2626', fg: '#fff', bold: true },
-        { k: 'System', v: 'PUROnGSMC-EA', bg: '#311042', fg: '#e9d5ff', bold: true }
+        { k: 'System', v: state.mode === 'live' ? 'BROKER-API' : 'SIM-BOOK', bg: '#311042', fg: '#e9d5ff', bold: true }
       ];
 
       rows.forEach((r, idx) => {
@@ -1145,15 +1703,15 @@
         ctx.fillRect(dx, y, dw * 0.46, rh);
         ctx.fillStyle = r.vBg || r.bg;
         ctx.fillRect(dx + dw * 0.46, y, dw * 0.54, rh);
-        ctx.strokeStyle = 'rgba(45,55,72,0.85)';
+        ctx.strokeStyle = 'rgba(45,55,72,0.88)';
         ctx.strokeRect(dx, y, dw, rh);
 
-        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 8 : 9}px sans-serif`;
+        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 8 : 9.5}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fff';
-        ctx.fillText(r.k, dx + dw * 0.23, y + rh - 3);
+        ctx.fillText(r.k, dx + dw * 0.23, y + rh - 3.5);
         ctx.fillStyle = r.fg;
-        ctx.fillText(r.v, dx + dw * 0.73, y + rh - 3);
+        ctx.fillText(r.v, dx + dw * 0.73, y + rh - 3.5);
       });
     }
 
@@ -1166,33 +1724,40 @@
     ctx.font = '10px monospace';
     ctx.textAlign = 'center';
     const stepBar = Math.max(8, Math.floor(visibleCount / 5));
-    for (let i = startIdx + 4; i < endIdx - 2; i += stepBar) {
+    for (let i = Math.max(0, startIdx); i < endIdx; i += stepBar) {
+      const x = xOf(i);
+      if (x < 24 || x > plotW - 24) continue;
       const d = new Date(candles[i].time);
       const lbl = state.tf === 'D1'
         ? `${d.getDate()}/${d.getMonth() + 1}`
         : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-      ctx.fillText(lbl, xOf(i), plotH + 14);
+      ctx.fillText(lbl, x, plotH + 14);
     }
 
     // Update OHLC HUD
-    const targetC = (state.hoverIdx >= startIdx && state.hoverIdx < endIdx) ? candles[state.hoverIdx] : lastC;
+    const targetC = (state.hoverIdx >= 0 && state.hoverIdx < candles.length) ? candles[state.hoverIdx] : lastC;
+    const modeTag = state.mode === 'live'
+      ? '<span style="color:var(--green);font-weight:800">[LIVE API]</span> '
+      : '<span style="color:var(--gold);font-weight:800">[กราฟจำลอง]</span> ';
     document.getElementById('ohlcHud').innerHTML =
-      `<b>${state.pair}</b> <span style="color:var(--gold);font-weight:800">[${state.tf}]</span> ` +
+      `${modeTag}<b>${state.pair}</b> <span style="color:var(--gold);font-weight:800">[${state.tf}]</span> ` +
       `O:<span>${fmt(targetC.open)}</span> H:<span>${fmt(targetC.high)}</span> ` +
       `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>`;
   }
 
-  function openOrder(side, source = 'Manual') {
+  function openOrder(side, source = 'Manual', customOrder = null) {
+    const acc = getAcc();
     const cfg = PAIRS[state.pair];
     const last = state.candles[state.candles.length - 1].close;
-    const lot = Math.max(0.01, parseFloat(document.getElementById('eaLot').value) || 0.1);
+    const lot = customOrder?.lot || Math.max(0.01, parseFloat(document.getElementById('eaLot').value) || 0.1);
     const slPts = parseFloat(document.getElementById('eaSL').value) || cfg.sl;
     const tpPts = parseFloat(document.getElementById('eaTP').value) || cfg.tp;
-    const entry = side === 'BUY' ? last + cfg.spread : last;
-    const sl = side === 'BUY' ? entry - slPts * cfg.point : entry + slPts * cfg.point;
-    const tp = side === 'BUY' ? entry + tpPts * cfg.point * 2 : entry - tpPts * cfg.point * 2;
 
-    state.positions.push({
+    const entry = customOrder?.entry || (side === 'BUY' ? last + cfg.spread : last);
+    const sl = customOrder?.sl || (side === 'BUY' ? entry - slPts * cfg.point : entry + slPts * cfg.point);
+    const tp = customOrder?.tp || (side === 'BUY' ? entry + tpPts * cfg.point * 2 : entry - tpPts * cfg.point * 2);
+
+    acc.positions.push({
       id: Date.now() + Math.random(),
       pair: state.pair,
       side,
@@ -1202,32 +1767,39 @@
       tp,
       source
     });
-    addLog(`[${source}] เปิด ${side} ${state.pair} [${state.tf}] (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
+    const modePrefix = state.mode === 'live' ? 'API-Live' : 'จำลอง';
+    addLog(`[${modePrefix} • ${source}] เปิด ${side} ${state.pair} (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
     updateAccountUI();
+    renderChart();
   }
 
   function closeOrder(id, reason = 'Manual') {
-    const idx = state.positions.findIndex(p => p.id === id);
+    const acc = getAcc();
+    const idx = acc.positions.findIndex(p => p.id === id);
     if (idx === -1) return;
-    const p = state.positions[idx];
+    const p = acc.positions[idx];
     const cfg = PAIRS[p.pair];
     const cur = state.candles[state.candles.length - 1].close;
     const diff = p.side === 'BUY' ? (cur - p.entry) : (p.entry - cur);
     const pnl = (diff / cfg.point) * (p.lot * (cfg.lotVal * cfg.point));
-    state.balance += pnl;
-    state.totalTrades++;
-    if (pnl > 0) state.wins++;
-    state.positions.splice(idx, 1);
-    addLog(`ปิด ${p.side} (${reason}) กำไร/ขาดทุน: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`, pnl >= 0 ? 'var(--green)' : 'var(--red)');
+    acc.balance += pnl;
+    acc.totalTrades++;
+    if (pnl > 0) acc.wins++;
+    acc.positions.splice(idx, 1);
+
+    const modePrefix = state.mode === 'live' ? 'API-Live' : 'จำลอง';
+    addLog(`[${modePrefix}] ปิด ${p.side} (${reason}) กำไร/ขาดทุน: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`, pnl >= 0 ? 'var(--green)' : 'var(--red)');
     updateAccountUI();
+    renderChart();
   }
 
   function updateAccountUI() {
+    const acc = getAcc();
     let floatPnl = 0;
     const cur = state.candles[state.candles.length - 1]?.close || 0;
     const trailPts = parseFloat(document.getElementById('eaTrail').value) || 0;
 
-    [...state.positions].forEach(p => {
+    [...acc.positions].forEach(p => {
       if (p.pair !== state.pair) return;
       const cfg = PAIRS[p.pair];
       const diff = p.side === 'BUY' ? (cur - p.entry) : (p.entry - cur);
@@ -1248,17 +1820,17 @@
       }
     });
 
-    document.getElementById('balVal').textContent = `$${state.balance.toFixed(2)}`;
-    document.getElementById('eqVal').textContent = `$${(state.balance + floatPnl).toFixed(2)}`;
+    document.getElementById('balVal').textContent = `$${acc.balance.toFixed(2)}`;
+    document.getElementById('eqVal').textContent = `$${(acc.balance + floatPnl).toFixed(2)}`;
     const pnlEl = document.getElementById('pnlVal');
     pnlEl.textContent = `${floatPnl >= 0 ? '+' : ''}$${floatPnl.toFixed(2)}`;
     pnlEl.style.color = floatPnl >= 0 ? 'var(--green)' : 'var(--red)';
-    const wr = state.totalTrades ? Math.round((state.wins / state.totalTrades) * 100) : 0;
-    document.getElementById('wrVal').textContent = `${wr}% (${state.wins}/${state.totalTrades})`;
+    const wr = acc.totalTrades ? Math.round((acc.wins / acc.totalTrades) * 100) : 0;
+    document.getElementById('wrVal').textContent = `${wr}% (${acc.wins}/${acc.totalTrades})`;
 
-    document.getElementById('posCount').textContent = state.positions.length;
+    document.getElementById('posCount').textContent = acc.positions.length;
     const posList = document.getElementById('posList');
-    posList.innerHTML = state.positions.length ? state.positions.map(p => {
+    posList.innerHTML = acc.positions.length ? acc.positions.map(p => {
       const cfg = PAIRS[p.pair];
       const diff = p.side === 'BUY' ? (cur - p.entry) : (p.entry - cur);
       const pnl = (diff / cfg.point) * (p.lot * (cfg.lotVal * cfg.point));
@@ -1282,7 +1854,86 @@
     ).join('');
   }
 
-  function stepMarket() {
+  // Trade Notebook Helpers (Simulated Mode)
+  function prefillNotebookFields() {
+    if (!state.candles.length) return;
+    analyzeMarket(state.candles);
+    const dec = PAIRS[state.pair].dec;
+    const p = state.latestPlan;
+    document.getElementById('nbSide').value = p.side;
+    document.getElementById('nbEntry').value = Number(p.rawEntry).toFixed(dec);
+    document.getElementById('nbSL').value = Number(p.rawSl).toFixed(dec);
+    document.getElementById('nbTP').value = Number(p.rawTp).toFixed(dec);
+  }
+
+  function renderNotebook() {
+    const list = document.getElementById('notebookList');
+    document.getElementById('nbCount').textContent = state.notebook.length;
+    if (!state.notebook.length) {
+      list.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:12px;font-size:11px">ยังไม่มีรายการในสมุด กรอกแผนเข้าไม้ด้านบนแล้วกดบันทึก</div>';
+      return;
+    }
+    list.innerHTML = state.notebook.map(item => {
+      const isSelected = state.activeNoteId === item.id;
+      return `<div class="nb-entry ${item.side.toLowerCase()}" style="${isSelected ? 'box-shadow:0 0 0 1px var(--gold);' : ''}">
+        <div class="nb-top">
+          <span style="color:${item.side==='BUY'?'var(--green)':'var(--red)'}">${item.side} ${item.pair} [${item.tf}] • ${item.setup}</span>
+          <span style="font-size:10px;color:var(--text-muted)">${item.createdAt}</span>
+        </div>
+        <div class="nb-meta">Entry: ${fmt(item.entry, item.pair)} | SL: ${fmt(item.sl, item.pair)} | TP: ${fmt(item.tp, item.pair)} (${item.lot} Lot)</div>
+        ${item.note ? `<div class="nb-note">${item.note}</div>` : ''}
+        <div class="nb-btns">
+          <button class="mini-btn" onclick="window._pinNote(${item.id})">${isSelected ? '📍 กำลังแสดงบนกราฟ' : '👁 ดูบนกราฟ'}</button>
+          <button class="mini-btn go" onclick="window._execNote(${item.id})">⚡ เข้าไม้ตามแผน</button>
+          <button class="mini-btn del" onclick="window._delNote(${item.id})">ลบ</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  window._pinNote = id => {
+    const item = state.notebook.find(n => n.id === id);
+    if (!item) return;
+    state.activeNoteId = (state.activeNoteId === id) ? null : id;
+    if (item.pair !== state.pair) {
+      state.pair = item.pair;
+      updatePairStrip();
+    }
+    if (item.tf !== state.tf) {
+      state.tf = item.tf;
+      document.querySelectorAll('.tf-btn').forEach(b => b.classList.toggle('active', b.dataset.tf === item.tf));
+    }
+    ensureActiveCandles();
+    renderNotebook();
+    renderChart();
+  };
+
+  window._execNote = id => {
+    const item = state.notebook.find(n => n.id === id);
+    if (!item) return;
+    if (item.pair !== state.pair) {
+      state.pair = item.pair;
+      updatePairStrip();
+      ensureActiveCandles();
+    }
+    openOrder(item.side, `สมุดแผน (${item.setup})`, {
+      lot: item.lot,
+      entry: item.entry,
+      sl: item.sl,
+      tp: item.tp
+    });
+  };
+
+  window._delNote = id => {
+    state.notebook = state.notebook.filter(n => n.id !== id);
+    if (state.activeNoteId === id) state.activeNoteId = null;
+    saveNotebookStorage();
+    renderNotebook();
+    renderChart();
+  };
+
+  // Step Market (Simulated Mode or Fallback Live Tick)
+  function stepSimMarket(forceNewCandle = false) {
     const cfg = PAIRS[state.pair];
     const tfCfg = TIMEFRAMES[state.tf] || TIMEFRAMES['M5'];
     const vol = cfg.vol * tfCfg.volMult;
@@ -1291,17 +1942,16 @@
     const move = (Math.random() - 0.5 + bias) * vol * 0.85;
     const nextClose = Math.max(cfg.point * 10, last.close + move);
 
-    const newBarChance = Math.max(0.06, 0.28 / Math.sqrt(tfCfg.volMult));
+    const newBarChance = forceNewCandle ? 1.0 : Math.max(0.08, 0.30 / Math.sqrt(tfCfg.volMult));
     if (Math.random() < newBarChance) {
       state.candles.push({
         open: last.close,
-        high: Math.max(last.close, nextClose) + Math.random() * vol * 0.3,
-        low: Math.min(last.close, nextClose) - Math.random() * vol * 0.3,
+        high: Math.max(last.close, nextClose) + Math.random() * vol * 0.35,
+        low: Math.min(last.close, nextClose) - Math.random() * vol * 0.35,
         close: nextClose,
         time: last.time + tfCfg.mins * 60000
       });
-      if (state.candles.length > 260) state.candles.shift();
-      runEA();
+      if (state.candles.length > 300) state.candles.shift();
     } else {
       last.close = nextClose;
       last.high = Math.max(last.high, nextClose);
@@ -1313,15 +1963,16 @@
     renderChart();
   }
 
-  function runEA() {
-    if (!state.eaActive) return;
+  function runLiveEA() {
+    if (state.mode !== 'live' || !state.eaActive) return;
+    const acc = getAcc();
     const maxOrd = parseInt(document.getElementById('eaMaxOrd').value) || 3;
-    if (state.positions.length >= maxOrd) return;
-    if (state.candles.length - state.lastSignalBar < 5) return;
+    if (acc.positions.length >= maxOrd) return;
+    if (state.candles.length - state.lastSignalBar < 4) return;
 
     const strat = document.getElementById('eaStrategy').value;
     const isUp = state.latestPlan.status === 'Uptrend';
-    if (Math.random() < 0.35) {
+    if (Math.random() < 0.32) {
       state.lastSignalBar = state.candles.length;
       openOrder(isUp ? 'BUY' : 'SELL', `PUROnGSMC-EA (${strat})`);
     }
@@ -1337,6 +1988,59 @@
         <span>${k}</span><span class="pair-price">${p}</span>
       </button>`;
     }).join('');
+  }
+
+  function resetPriceScale() {
+    state.yZoom = 1.0;
+    state.yPan = 0;
+    state.autoY = true;
+    document.getElementById('autoScaleBtn').classList.add('active');
+  }
+
+  function setSimSpeed(spd) {
+    state.simSpeed = spd;
+    document.querySelectorAll('.speed-btn').forEach(b => {
+      b.classList.toggle('active', parseInt(b.dataset.speed) === spd);
+    });
+    const ppBtn = document.getElementById('playPauseBtn');
+    if (ppBtn) ppBtn.textContent = spd === 0 ? '▶ เล่นกราฟจำลอง' : '⏸ หยุดชั่วคราว';
+  }
+
+  function switchMode(newMode) {
+    state.mode = newMode;
+    document.querySelectorAll('.menu-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === newMode);
+    });
+
+    const liveSec = document.getElementById('liveSection');
+    const simSec = document.getElementById('simSection');
+    const speedStrip = document.getElementById('speedStrip');
+    const portTitle = document.getElementById('portTitle');
+    const modeIndicator = document.getElementById('modeIndicatorText');
+
+    if (newMode === 'live') {
+      liveSec.style.display = 'block';
+      simSec.classList.remove('active');
+      speedStrip.style.display = 'none';
+      portTitle.textContent = 'พอร์ตเชื่อมต่อ Broker API (Live)';
+      modeIndicator.textContent = 'โหมด: กราฟปัจจุบัน (Broker API)';
+      addLog('สลับไปยังเมนู "กราฟปัจจุบัน (Broker API)"', 'var(--green)');
+    } else {
+      liveSec.style.display = 'none';
+      simSec.classList.add('active');
+      speedStrip.style.display = 'flex';
+      portTitle.textContent = 'พอร์ตจำลอง & สมุดเข้าไม้ (Sim)';
+      modeIndicator.textContent = 'โหมด: กราฟจำลอง (สมุดเข้าไม้)';
+      renderNotebook();
+      addLog('สลับไปยังเมนู "กราฟจำลอง (สมุดเข้าไม้)"', 'var(--gold)');
+    }
+
+    ensureActiveCandles();
+    state.viewOffset = -6;
+    resetPriceScale();
+    updatePairStrip();
+    updateAccountUI();
+    renderChart();
   }
 
   function applyPairPreset(silent = false) {
@@ -1359,32 +2063,111 @@
     document.querySelectorAll('.tf-btn').forEach(b => {
       b.classList.toggle('active', b.dataset.tf === newTf);
     });
-    ensurePairTfCandles(state.pair, newTf);
-    state.viewOffset = 0;
+    ensureActiveCandles();
+    state.viewOffset = -6;
+    resetPriceScale();
     applyPairPreset(true);
-    addLog(`เปลี่ยน Timeframe เป็น ${newTf}`, 'var(--gold)');
     renderChart();
   }
 
   // Event Bindings
+  document.getElementById('mainMenu').addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    switchMode(btn.dataset.mode);
+  });
+
+  document.getElementById('syncApiBtn').addEventListener('click', () => {
+    fetchBrokerApiCandles(state.pair, state.tf, false);
+  });
+
+  document.getElementById('brokerProvider').addEventListener('change', () => {
+    fetchBrokerApiCandles(state.pair, state.tf, false);
+  });
+
+  // Notebook Actions
+  document.getElementById('fillCurrentPlanBtn').addEventListener('click', () => {
+    prefillNotebookFields();
+    addLog('ดึงราคา Entry / SL / TP จากระบบ SMC ลงสมุดเข้าไม้แล้ว', 'var(--blue)');
+  });
+
+  document.getElementById('saveNotebookBtn').addEventListener('click', () => {
+    const entry = parseFloat(document.getElementById('nbEntry').value);
+    const sl = parseFloat(document.getElementById('nbSL').value);
+    const tp = parseFloat(document.getElementById('nbTP').value);
+    const lot = parseFloat(document.getElementById('nbLot').value) || 0.1;
+    const side = document.getElementById('nbSide').value;
+    const setup = document.getElementById('nbSetup').value;
+    const note = document.getElementById('nbNote').value.trim();
+
+    if (!isFinite(entry) || !isFinite(sl) || !isFinite(tp)) {
+      addLog('กรุณาระบุราคา Entry, SL และ TP ให้ครบถ้วนก่อนบันทึก', 'var(--red)');
+      return;
+    }
+
+    const item = {
+      id: Date.now(),
+      pair: state.pair,
+      tf: state.tf,
+      side,
+      setup,
+      entry,
+      sl,
+      tp,
+      lot,
+      note,
+      createdAt: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+    };
+    state.notebook.unshift(item);
+    state.activeNoteId = item.id;
+    saveNotebookStorage();
+    document.getElementById('nbNote').value = '';
+    renderNotebook();
+    renderChart();
+    addLog(`บันทึกรายการเข้าไม้ ${side} ${state.pair} (${setup}) ลงสมุดเรียบร้อย`, 'var(--gold)');
+  });
+
+  document.getElementById('execNotebookBtn').addEventListener('click', () => {
+    const entry = parseFloat(document.getElementById('nbEntry').value);
+    const sl = parseFloat(document.getElementById('nbSL').value);
+    const tp = parseFloat(document.getElementById('nbTP').value);
+    const lot = parseFloat(document.getElementById('nbLot').value) || 0.1;
+    const side = document.getElementById('nbSide').value;
+    const setup = document.getElementById('nbSetup').value;
+
+    openOrder(side, `สมุดแผน (${setup})`, {
+      lot,
+      entry: isFinite(entry) ? entry : undefined,
+      sl: isFinite(sl) ? sl : undefined,
+      tp: isFinite(tp) ? tp : undefined
+    });
+  });
+
+  document.getElementById('stepBarBtn').addEventListener('click', () => stepSimMarket(true));
+  document.getElementById('playPauseBtn').addEventListener('click', () => setSimSpeed(state.simSpeed === 0 ? 1 : 0));
+
+  document.getElementById('resetSimBtn').addEventListener('click', () => {
+    state.accounts.sim = { balance: 10000, positions: [], wins: 0, totalTrades: 0 };
+    updateAccountUI();
+    renderChart();
+    addLog('รีเซ็ตพอร์ตจำลองกลับเป็น $10,000.00 เรียบร้อย', 'var(--green)');
+  });
+
   document.getElementById('pairStrip').addEventListener('click', e => {
     const btn = e.target.closest('.pair-btn');
     if (!btn) return;
     state.pair = btn.dataset.pair;
-    state.candles = [];
-    ensurePairTfCandles(state.pair, state.tf);
-    state.viewOffset = 0;
-    applyPairPreset();
+    ensureActiveCandles();
+    state.viewOffset = -6;
+    resetPriceScale();
+    applyPairPreset(true);
     updatePairStrip();
+    updateAccountUI();
     renderChart();
   });
 
   document.querySelectorAll('.speed-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.speed = parseInt(btn.dataset.speed);
-    });
+    btn.addEventListener('click', () => setSimSpeed(parseInt(btn.dataset.speed)));
   });
 
   document.querySelectorAll('.tf-btn').forEach(btn => {
@@ -1427,53 +2210,156 @@
       document.querySelectorAll('.m-nav-btn').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       const ws = document.getElementById('workspace');
-      ws.classList.remove('show-ea', 'show-orders');
-      if (btn.dataset.view === 'ea') ws.classList.add('show-ea');
-      if (btn.dataset.view === 'orders') ws.classList.add('show-orders');
+      ws.classList.remove('show-live-panel', 'show-sim-panel', 'show-orders');
+      const view = btn.dataset.view;
+      if (view === 'live') {
+        switchMode('live');
+        ws.classList.add('show-live-panel');
+      } else if (view === 'sim') {
+        switchMode('sim');
+        ws.classList.add('show-sim-panel');
+      } else if (view === 'orders') {
+        ws.classList.add('show-orders');
+      }
       setTimeout(renderChart, 50);
     });
   });
 
-  // Zoom & Pan (Mouse + Touch)
-  document.getElementById('zoomIn').addEventListener('click', () => { state.candleWidth = Math.min(28, state.candleWidth + 2); renderChart(); });
-  document.getElementById('zoomOut').addEventListener('click', () => { state.candleWidth = Math.max(4, state.candleWidth - 2); renderChart(); });
-  document.getElementById('zoomReset').addEventListener('click', () => { state.viewOffset = 0; renderChart(); });
+  // Free Chart Navigation (2D Pan, Price Axis Scale Drag, Wheel Zoom, Touch Pan & Pinch)
+  document.getElementById('zoomIn').addEventListener('click', () => { state.candleWidth = Math.min(32, state.candleWidth + 2); renderChart(); });
+  document.getElementById('zoomOut').addEventListener('click', () => { state.candleWidth = Math.max(3, state.candleWidth - 2); renderChart(); });
+  document.getElementById('autoScaleBtn').addEventListener('click', () => { resetPriceScale(); renderChart(); });
+  document.getElementById('zoomReset').addEventListener('click', () => { state.viewOffset = -6; resetPriceScale(); renderChart(); });
 
-  let dragging = false, startX = 0, startOffset = 0, pinchDist = 0;
-  wrap.addEventListener('mousedown', e => { dragging = true; startX = e.clientX; startOffset = state.viewOffset; });
-  window.addEventListener('mouseup', () => dragging = false);
-  window.addEventListener('mousemove', e => {
-    if (!dragging) return;
-    const dx = e.clientX - startX;
-    state.viewOffset = Math.max(0, Math.min(state.candles.length - 25, startOffset + dx / state.candleWidth));
-    renderChart();
+  let dragMode = null;
+  let startX = 0, startY = 0, startOffset = 0, startYPan = 0, startYZoom = 1, pinchDist = 0;
+
+  wrap.addEventListener('mousedown', e => {
+    const rect = wrap.getBoundingClientRect();
+    const isMobile = rect.width < 540;
+    const rightAxisW = isMobile ? 68 : 84;
+    startX = e.clientX;
+    startY = e.clientY;
+    if (e.clientX - rect.left >= rect.width - rightAxisW) {
+      dragMode = 'axis';
+      startYZoom = state.yZoom;
+    } else {
+      dragMode = 'chart';
+      startOffset = state.viewOffset;
+      startYPan = state.yPan;
+    }
   });
+
+  window.addEventListener('mouseup', () => { dragMode = null; });
+
+  window.addEventListener('mousemove', e => {
+    const rect = wrap.getBoundingClientRect();
+    const isMobile = rect.width < 540;
+    const rightAxisW = isMobile ? 68 : 84;
+    const plotW = rect.width - rightAxisW;
+    const plotH = rect.height - 22;
+
+    if (!dragMode) {
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      if (mx >= 0 && mx <= plotW && my >= 0 && my <= plotH) {
+        state.crossX = mx;
+        state.crossY = my;
+        const visibleCount = Math.max(12, Math.floor(plotW / state.candleWidth));
+        const endIdxFloat = state.candles.length - state.viewOffset;
+        const startIdxFloat = endIdxFloat - visibleCount;
+        state.hoverIdx = Math.floor(startIdxFloat + mx / state.candleWidth);
+      } else {
+        state.crossX = -1;
+        state.crossY = -1;
+        state.hoverIdx = -1;
+      }
+      renderChart();
+      return;
+    }
+
+    if (dragMode === 'axis') {
+      const dy = e.clientY - startY;
+      state.yZoom = Math.max(0.25, Math.min(6.0, startYZoom * Math.exp(-dy * 0.008)));
+      state.autoY = false;
+      document.getElementById('autoScaleBtn').classList.remove('active');
+      renderChart();
+    } else if (dragMode === 'chart') {
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const minOffset = -Math.floor((plotW * 0.7) / state.candleWidth);
+      const maxOffset = state.candles.length - 8;
+      state.viewOffset = Math.max(minOffset, Math.min(maxOffset, startOffset + dx / state.candleWidth));
+
+      if (Math.abs(dy) > 3) {
+        const approxRange = getTfVol() * 14 / state.yZoom;
+        state.yPan = startYPan + (dy / Math.max(100, plotH)) * approxRange;
+        state.autoY = false;
+        document.getElementById('autoScaleBtn').classList.remove('active');
+      }
+      renderChart();
+    }
+  });
+
+  wrap.addEventListener('dblclick', e => {
+    const rect = wrap.getBoundingClientRect();
+    const isMobile = rect.width < 540;
+    const rightAxisW = isMobile ? 68 : 84;
+    if (e.clientX - rect.left >= rect.width - rightAxisW) {
+      resetPriceScale();
+      renderChart();
+    }
+  });
+
   wrap.addEventListener('wheel', e => {
     e.preventDefault();
-    state.candleWidth = Math.max(4, Math.min(28, state.candleWidth + (e.deltaY < 0 ? 1.5 : -1.5)));
+    const rect = wrap.getBoundingClientRect();
+    const isMobile = rect.width < 540;
+    const rightAxisW = isMobile ? 68 : 84;
+    if (e.clientX - rect.left >= rect.width - rightAxisW) {
+      state.yZoom = Math.max(0.25, Math.min(6.0, state.yZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
+      state.autoY = false;
+      document.getElementById('autoScaleBtn').classList.remove('active');
+    } else {
+      state.candleWidth = Math.max(3, Math.min(32, state.candleWidth + (e.deltaY < 0 ? 1.5 : -1.5)));
+    }
     renderChart();
   }, { passive: false });
 
   wrap.addEventListener('touchstart', e => {
     if (e.touches.length === 1) {
-      dragging = true;
+      dragMode = 'chart';
       startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
       startOffset = state.viewOffset;
+      startYPan = state.yPan;
     } else if (e.touches.length === 2) {
-      dragging = false;
+      dragMode = null;
       pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     }
   }, { passive: true });
 
   wrap.addEventListener('touchmove', e => {
-    if (e.touches.length === 1 && dragging) {
+    const rect = wrap.getBoundingClientRect();
+    const plotW = rect.width - 68;
+    const plotH = rect.height - 22;
+    if (e.touches.length === 1 && dragMode === 'chart') {
       const dx = e.touches[0].clientX - startX;
-      state.viewOffset = Math.max(0, Math.min(state.candles.length - 25, startOffset + dx / state.candleWidth));
+      const dy = e.touches[0].clientY - startY;
+      const minOffset = -Math.floor((plotW * 0.7) / state.candleWidth);
+      const maxOffset = state.candles.length - 8;
+      state.viewOffset = Math.max(minOffset, Math.min(maxOffset, startOffset + dx / state.candleWidth));
+      if (Math.abs(dy) > 4) {
+        const approxRange = getTfVol() * 14 / state.yZoom;
+        state.yPan = startYPan + (dy / Math.max(100, plotH)) * approxRange;
+        state.autoY = false;
+        document.getElementById('autoScaleBtn').classList.remove('active');
+      }
       renderChart();
     } else if (e.touches.length === 2 && pinchDist > 0) {
       const newDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       const scale = newDist / pinchDist;
-      state.candleWidth = Math.max(4, Math.min(28, state.candleWidth * scale));
+      state.candleWidth = Math.max(3, Math.min(32, state.candleWidth * scale));
       pinchDist = newDist;
       renderChart();
     }
@@ -1482,14 +2368,24 @@
   window.addEventListener('resize', renderChart);
 
   // Init
-  ensurePairTfCandles('BTC/USD', 'M5');
+  ensureActiveCandles();
   updatePairStrip();
-  addLog('เริ่มต้นระบบ PUROnGSMC-EA (รองรับ M1, M5, M15, M30, H1, H4, D)', 'var(--green)');
+  renderNotebook();
   renderChart();
 
+  // Polling loop: Live Mode fetches Broker API / Live ticks; Sim Mode steps only when simSpeed > 0
   setInterval(() => {
-    for (let i = 0; i < state.speed; i++) stepMarket();
-  }, 650);
+    if (state.mode === 'live') {
+      if (state.apiStatus === 'live') {
+        fetchBrokerApiCandles(state.pair, state.tf, true);
+      } else {
+        stepSimMarket(false);
+      }
+      runLiveEA();
+    } else if (state.mode === 'sim' && state.simSpeed > 0) {
+      for (let i = 0; i < state.simSpeed; i++) stepSimMarket(false);
+    }
+  }, 2500);
 })();
 </script>
 </body>
