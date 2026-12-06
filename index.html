@@ -2154,6 +2154,34 @@
     ).join('');
   }
 
+  
+  function renderScanView() {
+    const listEl = document.getElementById('scanResultList');
+    const countEl = document.getElementById('scanFoundCount');
+    const sumEl = document.getElementById('scanSummaryText');
+    if (!listEl || !state.candles.length) return;
+    const last = state.candles[state.candles.length - 1];
+    const isUp = state.latestPlan.status === 'Uptrend';
+    const items = [
+      {
+        name: isUp ? 'Bullish Structure / Breakout' : 'Bearish Structure / Pullback',
+        entry: fmt(state.latestPlan.rawEntry),
+        sl: fmt(state.latestPlan.rawSl),
+        tp: fmt(state.latestPlan.rawTp2),
+        note: `คู่เงิน ${state.pair} [${state.tf}] ราคาปิดล่าสุด ${fmt(last.close)}`
+      }
+    ];
+    if (countEl) countEl.textContent = String(items.length);
+    if (sumEl) sumEl.textContent = `สแกน ${state.pair} [${state.tf}] เสร็จสิ้น — แนวโน้ม ${state.latestPlan.status}`;
+    listEl.innerHTML = items.map(it =>
+      `<div class="scan-item-card bull">
+        <div class="scan-item-top"><span>${it.name}</span><span class="tag-pill tag-green">${state.latestPlan.side}</span></div>
+        <div class="scan-item-meta">Entry: ${it.entry} | SL: ${it.sl} | TP: ${it.tp}</div>
+        <div style="color:var(--text-muted);font-size:10.5px">${it.note}</div>
+      </div>`
+    ).join('');
+  }
+
   function setPage(mode) {
     if (mode === 'guide') {
       document.getElementById('guideModal')?.classList.add('open');
@@ -2175,7 +2203,7 @@
 
     if (liveSec) liveSec.style.display = mode === 'live' ? 'block' : 'none';
     if (simSec) { simSec.classList.toggle('active', mode === 'sim'); simSec.style.display = mode === 'sim' ? 'flex' : 'none'; }
-    if (scanSec) { scanSec.classList.toggle('active', mode === 'scan'); scanSec.style.display = mode === 'scan' ? 'flex' : 'none'; }
+    if (scanSec) { scanSec.classList.toggle('active', mode === 'scan'); scanSec.style.display = mode === 'scan' ? 'flex' : 'none'; if (mode === 'scan') renderScanView(); }
     if (uploadSec) { uploadSec.classList.toggle('active', mode === 'upload'); uploadSec.style.display = mode === 'upload' ? 'flex' : 'none'; }
     if (speedStrip) speedStrip.style.display = mode === 'sim' ? 'flex' : 'none';
     if (portTitle) portTitle.textContent = mode === 'sim' ? 'พอร์ตกราฟจำลอง & สมุดเข้าไม้' : 'พอร์ตกราฟสด (Broker API)';
@@ -2378,6 +2406,76 @@
   }, { passive: true });
 
   window.addEventListener('resize', scheduleDraw);
+
+
+  document.getElementById('runScanNowBtn')?.addEventListener('click', () => {
+    renderScanView();
+    scheduleDraw();
+    showToast('🔍 สแกนกราฟเรียบร้อย', 'var(--blue)');
+  });
+
+  document.getElementById('fillCurrentPlanBtn')?.addEventListener('click', () => {
+    prefillNotebookFields();
+    showToast('ดึงค่า SMC ลงสมุดแล้ว', 'var(--blue)');
+  });
+
+  document.getElementById('resetSimBtn')?.addEventListener('click', () => {
+    state.accounts.sim = { balance: 10000, positions: [], wins: 0, totalTrades: 0 };
+    updateAccountUI();
+    scheduleDraw();
+    showToast('รีเซ็ตพอร์ตจำลอง $10,000 แล้ว', 'var(--green)');
+  });
+
+  document.getElementById('stepBackBtn')?.addEventListener('click', () => {
+    if (state.candles.length > 30) {
+      state.candles.pop();
+      updatePairStrip();
+      updateAccountUI();
+      scheduleDraw();
+    }
+  });
+
+  let simTimer = null;
+  document.getElementById('playPauseBtn')?.addEventListener('click', e => {
+    if (simTimer) {
+      clearInterval(simTimer);
+      simTimer = null;
+      e.currentTarget.textContent = '▶ เล่นกราฟจำลอง';
+    } else {
+      e.currentTarget.textContent = '⏸ หยุดชั่วคราว';
+      simTimer = setInterval(() => {
+        document.getElementById('stepBarBtn')?.click();
+      }, 1200);
+    }
+  });
+
+  const dz = document.getElementById('imgUploadDropzone');
+  const fi = document.getElementById('chartImageUploadInput');
+  dz?.addEventListener('click', () => fi?.click());
+  fi?.addEventListener('change', ev => {
+    const f = ev.target.files?.[0];
+    if (!f) return;
+    const reader = new FileReader();
+    reader.onload = r => {
+      const img = new Image();
+      img.onload = () => {
+        const sc = document.getElementById('uploadedScanCanvas');
+        const pw = document.getElementById('imgPreviewWrap');
+        const me = document.getElementById('uploadedImgMeta');
+        if (sc && pw) {
+          sc.width = Math.min(420, img.width);
+          sc.height = Math.round((sc.width / Math.max(1, img.width)) * img.height);
+          sc.getContext('2d').drawImage(img, 0, 0, sc.width, sc.height);
+          pw.style.display = 'flex';
+        }
+        if (me) me.textContent = `ไฟล์: ${f.name} (${img.width}x${img.height}px)`;
+        showToast('📷 โหลดรูปกราฟเรียบร้อย', 'var(--green)');
+      };
+      img.src = String(r.target?.result || '');
+    };
+    reader.readAsDataURL(f);
+    fi.value = '';
+  });
 
   // Initial boot
   ensureActiveCandles();
