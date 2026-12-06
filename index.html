@@ -669,6 +669,109 @@
     .workspace.show-orders .sec-manual,
     .workspace.show-orders .sec-sim { display: none; }
   }
+
+  .overlay-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(7, 10, 16, 0.88);
+    backdrop-filter: blur(4px);
+    padding: 14px;
+    overflow-y: auto;
+  }
+  .overlay-modal.open { display: flex; justify-content: center; align-items: flex-start; }
+  .modal-box {
+    width: 100%;
+    max-width: 980px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-top: 12px;
+    margin-bottom: 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 14px;
+  }
+  .modal-title { font-size: 16px; font-weight: 800; color: #fff; }
+  .close-modal-btn {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 6px 12px;
+    border-radius: 7px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sub-nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .sub-tab {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 6px 11px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .sub-tab.active {
+    background: rgba(59,130,246,0.2);
+    border-color: var(--blue);
+    color: #fff;
+  }
+  .guide-grid, .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(275px, 1fr));
+    gap: 12px;
+  }
+  .info-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+  .info-card h4 { font-size: 13px; font-weight: 800; color: #fff; }
+  .info-card p, .info-card li { font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+  .info-card ul { padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+  .svg-box {
+    background: #0b0e14;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 145px;
+  }
+  .tag-pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 800;
+    width: fit-content;
+  }
+  .tag-green { background: var(--green-dim); color: var(--green); }
+  .tag-red { background: var(--red-dim); color: var(--red); }
+  .tag-gold { background: rgba(245,176,65,0.18); color: var(--gold); }
+  .tag-blue { background: rgba(59,130,246,0.18); color: #93c5fd; }
+
 </style>
 </head>
 <body>
@@ -684,6 +787,8 @@
     <div class="main-menu" id="mainMenu">
       <button class="menu-btn active" data-mode="live"><span class="dot-live"></span> กราฟปัจจุบัน (Broker API)</button>
       <button class="menu-btn" data-mode="sim">📓 กราฟจำลอง (สมุดเข้าไม้)</button>
+      <button class="menu-btn" data-mode="guide">📖 คู่มือ & วิธีทำงาน</button>
+      <button class="menu-btn" data-mode="gallery">🖼️ คลังรูปภาพ</button>
     </div>
 
     <div class="pair-strip" id="pairStrip"></div>
@@ -1295,13 +1400,13 @@
     return { emaFast, emaSlow, upperBand, lowerBand, swings, structures, fvgs: fvgs.slice(-12), pois: pois.slice(-6), markers };
   }
 
-  function getNicePriceTicks(minP, maxP, pairKey, targetCount = 12) {
+  function getNicePriceTicks(minP, maxP, pairKey, targetCount = 22) {
     const cfg = PAIRS[pairKey];
     const range = maxP - minP;
     if (range <= 0) return [];
     const baseStep = cfg.step * (TIMEFRAMES[state.tf]?.volMult || 1);
     const rawStep = range / targetCount;
-    const multCandidates = [0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
+    const multCandidates = [0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 250, 500, 1000];
     let step = baseStep;
     for (const m of multCandidates) {
       if (cfg.step * m >= rawStep) {
@@ -1313,7 +1418,7 @@
     const ticks = [];
     for (let p = firstTick; p <= maxP; p += step) {
       ticks.push(Number(p.toFixed(cfg.dec)));
-      if (ticks.length > 30) break;
+      if (ticks.length > 60) break;
     }
     return ticks;
   }
@@ -1330,7 +1435,8 @@
     const W = rect.width;
     const H = rect.height;
     const isMobile = W < 540;
-    const rightAxisW = isMobile ? 68 : 84;
+    const isTablet = W >= 540 && W < 960;
+    const rightAxisW = isMobile ? 58 : (isTablet ? 68 : 80);
     const bottomAxisH = 22;
     const plotW = W - rightAxisW;
     const plotH = H - bottomAxisH;
@@ -1369,7 +1475,7 @@
     const xOf = idx => (idx - startIdxFloat + 0.5) * state.candleWidth;
 
     // Horizontal Grid
-    const priceTicks = getNicePriceTicks(minP, maxP, state.pair, isMobile ? 9 : 13);
+    const priceTicks = getNicePriceTicks(minP, maxP, state.pair, isMobile ? 18 : (isTablet ? 20 : 22));
     ctx.strokeStyle = '#161d2b';
     ctx.lineWidth = 1;
     priceTicks.forEach(p => {
@@ -1621,19 +1727,23 @@
       ctx.restore();
     }
 
-    // Right Price Axis
+    // Right Price Axis (Compact scale with denser ticks)
     ctx.fillStyle = '#121722';
     ctx.fillRect(plotW, 0, rightAxisW, H);
     ctx.strokeStyle = '#252e42';
     ctx.beginPath(); ctx.moveTo(plotW, 0); ctx.lineTo(plotW, H); ctx.stroke();
 
     ctx.fillStyle = '#cbd5e1';
-    ctx.font = '10px monospace';
+    ctx.font = isMobile ? '8.5px monospace' : (isTablet ? '9px monospace' : '9.5px monospace');
     ctx.textAlign = 'left';
+    let lastDrawnY = -999;
     priceTicks.forEach(p => {
       const y = yOf(p);
-      if (y > 8 && y < plotH - 6) {
-        ctx.fillText(fmt(p), plotW + 6, y + 3);
+      if (y > 7 && y < plotH - 5 && Math.abs(y - lastDrawnY) >= 13) {
+        ctx.strokeStyle = '#334155';
+        ctx.beginPath(); ctx.moveTo(plotW, y); ctx.lineTo(plotW + 3, y); ctx.stroke();
+        ctx.fillText(fmt(p), plotW + 4, y + 3);
+        lastDrawnY = y;
       }
     });
 
@@ -1657,8 +1767,8 @@
       ctx.fill();
 
       ctx.fillStyle = '#041b14';
-      ctx.font = 'bold 10px monospace';
-      ctx.fillText(fmt(lastC.close), plotW + 5, yLast + 3.5);
+      ctx.font = isMobile ? 'bold 8.5px monospace' : (isTablet ? 'bold 9px monospace' : 'bold 9.5px monospace');
+      ctx.fillText(fmt(lastC.close), plotW + 4, yLast + 3);
     }
 
     // Crosshair Price Badge
@@ -1667,16 +1777,18 @@
       ctx.fillStyle = '#334155';
       ctx.fillRect(plotW, state.crossY - 9, rightAxisW, 18);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = '10px monospace';
-      ctx.fillText(fmt(crossPrice), plotW + 6, state.crossY + 3.5);
+      ctx.font = isMobile ? '8.5px monospace' : '9px monospace';
+      ctx.fillText(fmt(crossPrice), plotW + 4, state.crossY + 3);
     }
 
-    // Signal & Target Dashboard -> Far Left on Desktop/Tablet
+    // Signal & Target Dashboard -> Far Left on Mobile, Tablet & Desktop (dynamically below OHLC HUD)
     if (state.indicators.dashboard) {
-      const dw = isMobile ? 114 : 150;
-      const rh = isMobile ? 12 : 14;
-      const dx = isMobile ? (plotW - dw - 6) : 10;
-      const dy = isMobile ? 34 : 36;
+      const hudEl = document.getElementById('ohlcHud');
+      const hudBottom = hudEl ? (hudEl.offsetTop + hudEl.offsetHeight + 6) : (isMobile ? 54 : 38);
+      const dw = isMobile ? 104 : (isTablet ? 128 : 148);
+      const rh = isMobile ? 11 : (isTablet ? 12.5 : 14);
+      const dx = isMobile ? 6 : 10;
+      const dy = Math.max(isMobile ? 52 : 36, hudBottom);
       const plan = state.latestPlan;
       const isBuy = plan.side === 'BUY';
 
@@ -1706,7 +1818,7 @@
         ctx.strokeStyle = 'rgba(45,55,72,0.88)';
         ctx.strokeRect(dx, y, dw, rh);
 
-        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 8 : 9.5}px sans-serif`;
+        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 7.5 : (isTablet ? 8.5 : 9.5)}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fff';
         ctx.fillText(r.k, dx + dw * 0.23, y + rh - 3.5);
@@ -2237,7 +2349,8 @@
   wrap.addEventListener('mousedown', e => {
     const rect = wrap.getBoundingClientRect();
     const isMobile = rect.width < 540;
-    const rightAxisW = isMobile ? 68 : 84;
+    const isTablet = rect.width >= 540 && rect.width < 960;
+    const rightAxisW = isMobile ? 58 : (isTablet ? 68 : 80);
     startX = e.clientX;
     startY = e.clientY;
     if (e.clientX - rect.left >= rect.width - rightAxisW) {
@@ -2255,7 +2368,8 @@
   window.addEventListener('mousemove', e => {
     const rect = wrap.getBoundingClientRect();
     const isMobile = rect.width < 540;
-    const rightAxisW = isMobile ? 68 : 84;
+    const isTablet = rect.width >= 540 && rect.width < 960;
+    const rightAxisW = isMobile ? 58 : (isTablet ? 68 : 80);
     const plotW = rect.width - rightAxisW;
     const plotH = rect.height - 22;
 
@@ -2304,7 +2418,8 @@
   wrap.addEventListener('dblclick', e => {
     const rect = wrap.getBoundingClientRect();
     const isMobile = rect.width < 540;
-    const rightAxisW = isMobile ? 68 : 84;
+    const isTablet = rect.width >= 540 && rect.width < 960;
+    const rightAxisW = isMobile ? 58 : (isTablet ? 68 : 80);
     if (e.clientX - rect.left >= rect.width - rightAxisW) {
       resetPriceScale();
       renderChart();
@@ -2315,7 +2430,8 @@
     e.preventDefault();
     const rect = wrap.getBoundingClientRect();
     const isMobile = rect.width < 540;
-    const rightAxisW = isMobile ? 68 : 84;
+    const isTablet = rect.width >= 540 && rect.width < 960;
+    const rightAxisW = isMobile ? 58 : (isTablet ? 68 : 80);
     if (e.clientX - rect.left >= rect.width - rightAxisW) {
       state.yZoom = Math.max(0.25, Math.min(6.0, state.yZoom * (e.deltaY < 0 ? 1.12 : 0.89)));
       state.autoY = false;
@@ -2341,7 +2457,7 @@
 
   wrap.addEventListener('touchmove', e => {
     const rect = wrap.getBoundingClientRect();
-    const plotW = rect.width - 68;
+    const plotW = rect.width - 58;
     const plotH = rect.height - 22;
     if (e.touches.length === 1 && dragMode === 'chart') {
       const dx = e.touches[0].clientX - startX;
@@ -2387,6 +2503,311 @@
     }
   }, 2500);
 })();
+</script>
+
+<!-- Manual & How It Works Modal -->
+<div class="overlay-modal" id="guideModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">📖 คู่มือการใช้งาน & อธิบายการทำงานของระบบ PUROnGSMC-EA</div>
+      <button class="close-modal-btn" data-close="guideModal">✕ ปิดหน้าต่าง</button>
+    </div>
+    <div class="sub-nav" id="guideTabs">
+      <button class="sub-tab active" data-gtab="how">⚙️ หลักการทำงานของระบบ</button>
+      <button class="sub-tab" data-gtab="live">🌐 เมนูกราฟปัจจุบัน & บอท EA</button>
+      <button class="sub-tab" data-gtab="sim">📓 เมนูกราฟจำลอง & สมุดเข้าไม้</button>
+      <button class="sub-tab" data-gtab="chart">📊 การอ่านกราฟ & ปุ่มเครื่องมือ</button>
+    </div>
+    <div id="guideContent"></div>
+  </div>
+</div>
+
+<!-- Popular Candlestick & Entry/Exit Image Library Modal -->
+<div class="overlay-modal" id="galleryModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <div class="modal-title">🖼️ คลังรูปภาพ: การอ่านแท่งเทียน • รูปแบบแท่งเทียน • จุดเข้าออก (Entry / SL / TP)</div>
+      <button class="close-modal-btn" data-close="galleryModal">✕ ปิดหน้าต่าง</button>
+    </div>
+    <div class="sub-nav" id="galleryTabs">
+      <button class="sub-tab active" data-vtab="read">1. การอ่านแท่งเทียน</button>
+      <button class="sub-tab" data-vtab="patterns">2. รูปแบบแท่งเทียนยอดนิยม</button>
+      <button class="sub-tab" data-vtab="entryexit">3. จุดเข้า-ออก (Entry / SL / TP)</button>
+    </div>
+    <div id="galleryContent"></div>
+  </div>
+</div>
+
+<script>
+
+  function openModal(id) {
+    document.getElementById(id).classList.add('open');
+    if (id === 'guideModal') renderGuideTab('how');
+    if (id === 'galleryModal') renderGalleryTab('read');
+  }
+  function closeModal(id) {
+    document.getElementById(id).classList.remove('open');
+  }
+  document.querySelectorAll('[data-close]').forEach(b => {
+    b.addEventListener('click', () => closeModal(b.dataset.close));
+  });
+  document.querySelectorAll('.overlay-modal').forEach(m => {
+    m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+  });
+
+  function renderGuideTab(tab) {
+    document.querySelectorAll('#guideTabs .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.gtab === tab));
+    const el = document.getElementById('guideContent');
+    if (tab === 'how') {
+      el.innerHTML = `<div class="guide-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">SYSTEM ARCHITECTURE</span>
+          <h4>1. การแยก 2 โหมดทำงานอิสระ</h4>
+          <p>ระบบแยกข้อมูลกราฟ ยอดเงินพอร์ต และประวัติออเดอร์ออกจากกันระหว่าง <b>กราฟปัจจุบัน (Broker API)</b> และ <b>กราฟจำลอง (สมุดเข้าไม้)</b> เพื่อไม่ให้การฝึกซ้อมหรือจดแผนปะปนกับพอร์ตกราฟจริง</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-blue">SMC ENGINE</span>
+          <h4>2. การวิเคราะห์โครงสร้างราคาอัตโนมัติ</h4>
+          <ul>
+            <li><b>Trend Ribbon:</b> คำนวณ EMA ระยะสั้นและยาวเพื่อแยกแนวโน้ม Uptrend / Downtrend</li>
+            <li><b>BOS & ChoCh:</b> ตรวจจับการทะลุ Swing High/Low เพื่อบอกการไปต่อ (BOS) หรือเปลี่ยนเทรนด์ (ChoCh)</li>
+            <li><b>POI & FVG:</b> ค้นหาโซน Demand/Supply และช่องว่างราคา (Fair Value Gap) สำหรับรอจังหวะเข้า</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-gold">RISK & EXECUTION</span>
+          <h4>3. การคำนวณ TP1–TP3, SL และ Trailing</h4>
+          <p>ระบบคำนวณระยะ Stop Loss และเป้าหมาย TP1–TP3 จากค่า Point ของแต่ละคู่เงินและ Timeframe พร้อมตรวจจับราคาชน SL/TP และเลื่อน Trailing Stop อัตโนมัติเมื่อกำไรเดินตามแผน</p>
+        </div>
+      </div>`;
+    } else if (tab === 'live') {
+      el.innerHTML = `<div class="guide-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">LIVE DATA</span>
+          <h4>การดึงกราฟจาก API โบรกเกอร์</h4>
+          <ul>
+            <li>เลือกผู้ให้บริการ API (Binance, OANDA/TwelveData หรือ MT5 WebSocket Bridge)</li>
+            <li>กด <b>ซิงก์กราฟ</b> หรือเปลี่ยนคู่เงิน / Timeframe เพื่อให้ระบบดึงแท่งเทียนล่าสุด</li>
+            <li>หากใส่ Endpoint / API Key ของโบรกเกอร์ สามารถเชื่อมต่อไปยังเซิร์ฟเวอร์เฉพาะได้</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-blue">AUTO EA BOT</span>
+          <h4>การเปิดใช้งานบอท PUROnGSMC-EA</h4>
+          <ul>
+            <li>เลือกกลยุทธ์บอท กำหนด Lot Size, Max Orders, SL, TP และ Trailing Stop</li>
+            <li>กดปุ่ม <b>ตั้งค่าแนะนำตามคู่เงิน & Timeframe</b> เพื่อให้ระยะจุดสอดคล้องกับความผันผวน</li>
+            <li>เปิดสวิตช์บอทเมื่อต้องการให้ระบบช่วยเปิดออเดอร์ตามสัญญาณ</li>
+          </ul>
+        </div>
+      </div>`;
+    } else if (tab === 'sim') {
+      el.innerHTML = `<div class="guide-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-gold">TRADE NOTEBOOK</span>
+          <h4>การจดรายการสมุดเข้าไม้</h4>
+          <ul>
+            <li>เลือกฝั่ง <b>BUY</b> หรือ <b>SELL</b> และโครงสร้าง SMC (หรือกด <b>ดึงค่า SMC</b> เพื่อดึงราคาปัจจุบัน)</li>
+            <li>กรอก Entry, Lot, SL, TP และเหตุผลเข้าไม้ แล้วกด <b>บันทึกลงสมุด & ปักหมุดกราฟ</b></li>
+            <li>เส้นแผนจะแสดงบนกราฟจำลองทันที และกด <b>⚡ เข้าไม้ตามแผน</b> เพื่อเปิดไม้จำลอง</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-blue">BAR REPLAY</span>
+          <h4>การเดินกราฟทดสอบแผน</h4>
+          <ul>
+            <li>กด <b>⏭ เดินกราฟ +1 แท่ง</b> เพื่อขยับทีละแท่งและดูปฏิกิริยาราคาใกล้โซน Entry/SL/TP</li>
+            <li>หรือเลือกความเร็ว <b>1x / 2x / 5x</b> ด้านบนเพื่อจำลองการเดินของราคาต่อเนื่อง</li>
+          </ul>
+        </div>
+      </div>`;
+    } else {
+      el.innerHTML = `<div class="guide-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">CHART CONTROLS</span>
+          <h4>การเลื่อน ซูม และปรับสเกลราคา</h4>
+          <ul>
+            <li><b>ลากบนกราฟ:</b> เลื่อนดูย้อนหลังหรือเลื่อนแกนราคาขึ้น-ลง</li>
+            <li><b>ลากที่สเกลราคาด้านขวา:</b> บีบหรือขยายสเกลราคา (ดับเบิลคลิกหรือกด <b>Auto</b> เพื่อกลับสู่ค่าอัตโนมัติ)</li>
+            <li><b>ปุ่ม + / - / ⟲ ล่าสุด:</b> ปรับขนาดแท่งเทียนหรือกลับไปที่แท่งปัจจุบัน</li>
+          </ul>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-gold">LAYER TOGGLES</span>
+          <h4>การเปิด-ปิดชั้นข้อมูลบนกราฟ</h4>
+          <p>กดปุ่มบนแถบเครื่องมือด้านบน เช่น <b>Trend Ribbon</b>, <b>BOS / ChoCh</b>, <b>POI / Demand</b>, <b>FVG</b>, <b>S/R Zones</b>, <b>BUY/SELL & TP</b> และ <b>Dashboard</b> เพื่อเลือกดูเฉพาะชั้นที่ต้องการ</p>
+        </div>
+      </div>`;
+    }
+  }
+
+  function renderGalleryTab(tab) {
+    document.querySelectorAll('#galleryTabs .sub-tab').forEach(b => b.classList.toggle('active', b.dataset.vtab === tab));
+    const el = document.getElementById('galleryContent');
+    if (tab === 'read') {
+      el.innerHTML = `<div class="gallery-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">BULLISH CANDLE</span>
+          <h4>แท่งเทียนขาขึ้น (ราคาปิดสูงกว่าราคาเปิด)</h4>
+          <div class="svg-box">
+            <svg width="190" height="135" viewBox="0 0 190 135">
+              <line x1="70" y1="14" x2="70" y2="118" stroke="#00c896" stroke-width="2"/>
+              <rect x="54" y="34" width="32" height="62" fill="#00c896" rx="2"/>
+              <line x1="86" y1="14" x2="132" y2="14" stroke="#8b98b2" stroke-dasharray="3,2"/>
+              <text x="136" y="18" fill="#cbd5e1" font-size="10" font-family="monospace">High (สูงสุด)</text>
+              <line x1="86" y1="34" x2="132" y2="34" stroke="#00c896" stroke-dasharray="3,2"/>
+              <text x="136" y="38" fill="#4ade80" font-size="10" font-family="monospace">Close (ปิด)</text>
+              <line x1="86" y1="96" x2="132" y2="96" stroke="#4ade80" stroke-dasharray="3,2"/>
+              <text x="136" y="100" fill="#cbd5e1" font-size="10" font-family="monospace">Open (เปิด)</text>
+              <line x1="70" y1="118" x2="132" y2="118" stroke="#8b98b2" stroke-dasharray="3,2"/>
+              <text x="136" y="122" fill="#cbd5e1" font-size="10" font-family="monospace">Low (ต่ำสุด)</text>
+            </svg>
+          </div>
+          <p>แรงซื้อผลักดันราคาจากจุดเปิดขึ้นไปปิดสูงกว่าจุดเปิด ไส้เทียนด้านบนและล่างแสดงช่วงราคาสูงสุด-ต่ำสุดที่ถูกปฏิเสธระหว่างรอบ</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-red">BEARISH CANDLE</span>
+          <h4>แท่งเทียนขาลง (ราคาปิดต่ำกว่าราคาเปิด)</h4>
+          <div class="svg-box">
+            <svg width="190" height="135" viewBox="0 0 190 135">
+              <line x1="70" y1="14" x2="70" y2="118" stroke="#ff4757" stroke-width="2"/>
+              <rect x="54" y="34" width="32" height="62" fill="#ff4757" rx="2"/>
+              <text x="136" y="18" fill="#cbd5e1" font-size="10" font-family="monospace">High (สูงสุด)</text>
+              <text x="136" y="38" fill="#fda4af" font-size="10" font-family="monospace">Open (เปิด)</text>
+              <text x="136" y="100" fill="#ff4757" font-size="10" font-family="monospace">Close (ปิด)</text>
+              <text x="136" y="122" fill="#cbd5e1" font-size="10" font-family="monospace">Low (ต่ำสุด)</text>
+            </svg>
+          </div>
+          <p>แรงขายกดราคาลงต่ำกว่าราคาเปิด เนื้อเทียนยาวบ่งบอกแรงขายต่อเนื่อง หากไส้ล่างยาวอาจมีแรงรับรออยู่</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-blue">MOMENTUM & WICK</span>
+          <h4>ขนาดเนื้อเทียน vs ความยาวไส้เทียน</h4>
+          <div class="svg-box">
+            <svg width="210" height="135" viewBox="0 0 210 135">
+              <rect x="24" y="25" width="26" height="82" fill="#00c896" rx="2"/>
+              <text x="37" y="122" fill="#94a3b8" font-size="9" text-anchor="middle">แรงแกร่ง</text>
+              <line x1="95" y1="16" x2="95" y2="108" stroke="#f5b041" stroke-width="2"/>
+              <rect x="85" y="20" width="20" height="18" fill="#f5b041" rx="2"/>
+              <text x="95" y="122" fill="#fde68a" font-size="9" text-anchor="middle">ปฏิเสธบน</text>
+              <line x1="158" y1="24" x2="158" y2="114" stroke="#38bdf8" stroke-width="2"/>
+              <rect x="148" y="24" width="20" height="16" fill="#38bdf8" rx="2"/>
+              <text x="158" y="122" fill="#7dd3fc" font-size="9" text-anchor="middle">ปฏิเสธล่าง</text>
+            </svg>
+          </div>
+          <p>เนื้อเทียนใหญ่สะท้อนโมเมนตัมชัดเจน ส่วนไส้เทียนยาวแสดงการดึงกลับหรือการปฏิเสธราคาในโซนสำคัญ</p>
+        </div>
+      </div>`;
+    } else if (tab === 'patterns') {
+      el.innerHTML = `<div class="gallery-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">BULLISH ENGULFING</span>
+          <h4>แท่งกลืนกินขาขึ้น (Bullish Engulfing)</h4>
+          <div class="svg-box">
+            <svg width="180" height="130" viewBox="0 0 180 130">
+              <line x1="65" y1="45" x2="65" y2="96" stroke="#ff4757" stroke-width="1.8"/>
+              <rect x="55" y="54" width="20" height="30" fill="#ff4757" rx="1"/>
+              <line x1="102" y1="22" x2="102" y2="106" stroke="#00c896" stroke-width="2"/>
+              <rect x="88" y="28" width="28" height="72" fill="#00c896" rx="2"/>
+            </svg>
+          </div>
+          <p>แท่งเขียวปิดกลืนทั้งเนื้อแท่งแดงก่อนหน้า มักพบที่แนวรับหรือโซน Demand สัญญาณยืนยันการกลับตัวขึ้น</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-gold">HAMMER / PIN BAR</span>
+          <h4>ค้อนกลับตัว / Pin Bar (Hammer)</h4>
+          <div class="svg-box">
+            <svg width="180" height="130" viewBox="0 0 180 130">
+              <line x1="90" y1="22" x2="90" y2="112" stroke="#00c896" stroke-width="2"/>
+              <rect x="78" y="24" width="24" height="22" fill="#00c896" rx="2"/>
+              <text x="90" y="125" fill="#cbd5e1" font-size="9" text-anchor="middle">ไส้ล่างยาวอย่างน้อย 2 เท่าของตัวเทียน</text>
+            </svg>
+          </div>
+          <p>ไส้ล่างยาวมากและตัวเทียนอยู่ด้านบน แสดงว่าถูกกดลงไปลึกแต่มีแรงซื้อดันกลับขึ้นมาปิดสูง</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-red">SHOOTING STAR / BEARISH</span>
+          <h4>ดาวตก / กลืนกินขาลง (Bearish Reversal)</h4>
+          <div class="svg-box">
+            <svg width="180" height="130" viewBox="0 0 180 130">
+              <line x1="65" y1="34" x2="65" y2="92" stroke="#00c896" stroke-width="1.8"/>
+              <rect x="55" y="52" width="20" height="30" fill="#00c896" rx="1"/>
+              <line x1="102" y1="20" x2="102" y2="104" stroke="#ff4757" stroke-width="2"/>
+              <rect x="88" y="34" width="28" height="66" fill="#ff4757" rx="2"/>
+            </svg>
+          </div>
+          <p>เกิดบริเวณโซน Supply หรือแนวต้าน เมื่อแท่งแดงปิดกลืนแท่งเขียวหรือมีไส้บนยาว บ่งชี้แรงขายกดกลับลง</p>
+        </div>
+      </div>`;
+    } else {
+      el.innerHTML = `<div class="gallery-grid">
+        <div class="info-card">
+          <span class="tag-pill tag-green">LONG / BUY SETUP</span>
+          <h4>จุดเข้า-ออกหน้า BUY (ย่อซื้อในเทรนด์ขึ้น)</h4>
+          <div class="svg-box">
+            <svg width="210" height="135" viewBox="0 0 210 135">
+              <rect x="20" y="72" width="170" height="24" fill="rgba(0,200,150,0.16)" stroke="#00c896" stroke-dasharray="3,2"/>
+              <line x1="20" y1="24" x2="190" y2="24" stroke="#3b82f6" stroke-width="1.8"/>
+              <text x="186" y="20" fill="#93c5fd" font-size="9" text-anchor="end">TP (Take Profit)</text>
+              <line x1="20" y1="74" x2="190" y2="74" stroke="#f5b041" stroke-width="1.8"/>
+              <text x="186" y="70" fill="#fde68a" font-size="9" text-anchor="end">Entry (จุดเข้า BUY)</text>
+              <line x1="20" y1="112" x2="190" y2="112" stroke="#ff4757" stroke-width="1.8"/>
+              <text x="186" y="108" fill="#fda4af" font-size="9" text-anchor="end">SL (Stop Loss)</text>
+              <polyline points="30,52 55,84 80,74 115,48 155,26" fill="none" stroke="#fff" stroke-width="1.8"/>
+            </svg>
+          </div>
+          <p>รอราคาย่อลงมาที่โซน Demand / POI และมีแท่งเทียนกลับตัวขึ้น ค่อยเข้า BUY วาง SL ใต้โซน และแบ่งทำกำไรตาม TP1–TP3</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-red">SHORT / SELL SETUP</span>
+          <h4>จุดเข้า-ออกหน้า SELL (เด้งขายในเทรนด์ลง)</h4>
+          <div class="svg-box">
+            <svg width="210" height="135" viewBox="0 0 210 135">
+              <rect x="20" y="34" width="170" height="24" fill="rgba(255,71,87,0.16)" stroke="#ff4757" stroke-dasharray="3,2"/>
+              <line x1="20" y1="22" x2="190" y2="22" stroke="#ff4757" stroke-width="1.8"/>
+              <text x="186" y="18" fill="#fda4af" font-size="9" text-anchor="end">SL (Stop Loss)</text>
+              <line x1="20" y1="56" x2="190" y2="56" stroke="#f5b041" stroke-width="1.8"/>
+              <text x="186" y="52" fill="#fde68a" font-size="9" text-anchor="end">Entry (จุดเข้า SELL)</text>
+              <line x1="20" y1="110" x2="190" y2="110" stroke="#3b82f6" stroke-width="1.8"/>
+              <text x="186" y="106" fill="#93c5fd" font-size="9" text-anchor="end">TP (Take Profit)</text>
+              <polyline points="30,82 55,46 80,56 115,82 155,108" fill="none" stroke="#fff" stroke-width="1.8"/>
+            </svg>
+          </div>
+          <p>รอราคาเด้งขึ้นทดสอบโซน Supply / แนวต้านที่มีแท่งเทียนปฏิเสธราคาลง วาง SL เหนือโซนและตั้งเป้าทำกำไรด้านล่าง</p>
+        </div>
+        <div class="info-card">
+          <span class="tag-pill tag-gold">RR & TRAILING EXIT</span>
+          <h4>การบริหารจุดออก (Risk:Reward & Trailing)</h4>
+          <p>ควรเลือกจุดเข้าที่มีระยะเป้าหมาย (TP) กว้างกว่าระยะตัดขาดทุน (SL) เช่น RR 1:2 ขึ้นไป และเลื่อน SL ตามเมื่อราคาวิ่งทำกำไรเพื่อล็อกกำไรและลดความเสี่ยง</p>
+        </div>
+      </div>`;
+    }
+  }
+
+  document.getElementById('guideTabs').addEventListener('click', e => {
+    const btn = e.target.closest('.sub-tab');
+    if (btn) renderGuideTab(btn.dataset.gtab);
+  });
+  document.getElementById('galleryTabs').addEventListener('click', e => {
+    const btn = e.target.closest('.sub-tab');
+    if (btn) renderGalleryTab(btn.dataset.vtab);
+  });
+
+  // Extend mainMenu click to handle 'guide' and 'gallery' modals without altering live/sim chart mode
+  const prevMainMenuHandler = document.getElementById('mainMenu').onclick;
+  document.getElementById('mainMenu').addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    const m = btn.dataset.mode;
+    if (m === 'guide') {
+      e.stopImmediatePropagation();
+      openModal('guideModal');
+    } else if (m === 'gallery') {
+      e.stopImmediatePropagation();
+      openModal('galleryModal');
+    }
+  }, true);
+
 </script>
 </body>
 </html>
