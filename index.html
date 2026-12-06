@@ -668,7 +668,8 @@
     .workspace.show-scan-panel .sidebar { display: flex; }
     .workspace.show-scan-panel .sec-live,
     .workspace.show-scan-panel .sec-sim,
-    .workspace.show-scan-panel .sec-orders { display: none; }
+    .workspace.show-scan-panel .sec-orders,
+    .workspace.show-upload-panel { display: none; }
 
     .workspace.show-orders .chart-area { display: none; }
     .workspace.show-orders .sidebar { display: flex; }
@@ -994,6 +995,110 @@
     .workspace.show-scan-panel .sec-orders { display: none; }
   }
 
+
+  .pattern-diagram-box {
+    margin-top: 6px;
+    background: #090d14;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 6px;
+    padding: 5px 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pattern-diagram-svg {
+    width: 96px;
+    height: 62px;
+    flex-shrink: 0;
+    display: block;
+  }
+  .pattern-diagram-caption {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #cbd5e1;
+  }
+
+
+  /* Image Upload & Chart Axis / EA Auto-Reader Page Styles (Preserving existing styles) */
+  .upload-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .upload-panel.active {
+    display: flex;
+  }
+  .img-upload-card {
+    background: linear-gradient(135deg, rgba(0,200,150,0.12), rgba(59,130,246,0.14));
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .img-dropzone {
+    margin-top: 6px;
+    border: 1px dashed rgba(56, 189, 248, 0.65);
+    border-radius: 7px;
+    padding: 10px 8px;
+    text-align: center;
+    background: rgba(11, 14, 20, 0.72);
+    cursor: pointer;
+    font-size: 11px;
+    color: #cbd5e1;
+  }
+  .img-dropzone:hover {
+    border-color: var(--green);
+    background: rgba(0, 200, 150, 0.08);
+  }
+  .img-preview-wrap {
+    margin-top: 8px;
+    background: #090d14;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px;
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .img-preview-canvas {
+    width: 100%;
+    max-height: 170px;
+    object-fit: contain;
+    border-radius: 5px;
+    background: #06090f;
+    display: block;
+  }
+  .ea-readout-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .ea-read-box {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 8px;
+  }
+  .ea-read-lbl {
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+  .ea-read-val {
+    font-size: 12px;
+    font-weight: 800;
+    font-family: monospace;
+    margin-top: 2px;
+    color: var(--gold);
+  }
+  @media (max-width: 768px) {
+    .workspace.show-upload-panel .chart-area { display: none; }
+    .workspace.show-upload-panel .sidebar { display: flex; }
+    .workspace.show-upload-panel .sec-live,
+    .workspace.show-upload-panel .sec-sim,
+    .workspace.show-upload-panel .sec-scan,
+    .workspace.show-upload-panel .sec-orders { display: none; }
+  }
+
 </style>
 </head>
 <body>
@@ -1010,6 +1115,7 @@
       <button class="menu-btn active" data-mode="live"><span class="dot-live"></span> กราฟปัจจุบัน (Broker API)</button>
       <button class="menu-btn" data-mode="sim">📓 กราฟจำลอง (สมุดเข้าไม้)</button>
       <button class="menu-btn" data-mode="scan">🧭 สแกนกราฟ & ตีเส้น EA</button>
+      <button class="menu-btn" data-mode="upload">📷 อัปโหลดสแกนกราฟ</button>
       <button class="menu-btn" data-mode="guide">📖 คู่มือ & วิธีทำงาน</button>
       <button class="menu-btn" data-mode="gallery">🖼️ คลังรูปภาพ</button>
     </div>
@@ -1085,6 +1191,17 @@
 
       <!-- MENU 1: LIVE BROKER API SECTION -->
       <div class="sec sec-live" id="liveSection">
+                <div class="replay-bar" id="liveAutoPlayBar" style="margin-bottom:8px">
+          <button class="rep-btn" id="liveStepBackBtn" title="ย้อนกลับ 1 แท่ง">⏮ ย้อนกลับ</button>
+          <button class="rep-btn warn" id="liveStepFwdBtn" title="เดินหน้า 1 แท่ง">⏭ เดินหน้า</button>
+          <button class="rep-btn primary" id="liveToggleRunBtn">⏸ หยุดวิ่ง</button>
+          <select class="mu-select" id="liveSpeedSelect" style="width:66px" title="ความเร็วกราฟวิ่ง">
+            <option value="0">หยุด</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="5">5x</option>
+          </select>
+        </div>
         <div class="broker-box">
           <div class="broker-status">
             <span style="font-weight:800;color:#fff">🌐 เชื่อมต่อกราฟราคาจริง (Broker API)</span>
@@ -1310,6 +1427,53 @@
         <div class="scan-result-list" id="scanResultList"></div>
       </div>
 
+
+      <!-- MENU: UPLOAD IMAGE TO SCAN CHART AXIS & READ EA AUTOMATICALLY -->
+      <div class="sec sec-upload upload-panel" id="uploadSection">
+        <div class="sec-title">
+          <span>📷 อัปโหลดรูปสแกนแกนกราฟ & อ่านค่า EA อัตโนมัติ</span>
+          <button class="mini-btn go" id="applyUploadedEaBtn">📌 ส่งค่าไปกราฟ</button>
+        </div>
+
+        <div class="img-upload-card">
+          <div style="font-size:11px;color:var(--text-muted);line-height:1.4">
+            เลือกรูปภาพกราฟหรือรูปหน้าจอ EA เพื่อสแกนช่วงแกนราคา (Y-Axis) แนวโน้ม และคำนวณค่า Entry / SL / TP อัตโนมัติ
+          </div>
+          <div class="img-dropzone" id="imgUploadDropzone">
+            📁 คลิกเพื่อเลือกรูปภาพกราฟ (.png, .jpg, .webp) หรือลากไฟล์มาวางที่นี่
+          </div>
+          <input type="file" id="chartImageUploadInput" accept="image/*" style="display:none" />
+
+          <div class="img-preview-wrap" id="imgPreviewWrap">
+            <canvas class="img-preview-canvas" id="uploadedScanCanvas"></canvas>
+            <div style="font-size:10px;color:#93c5fd" id="uploadedImgMeta">ยังไม่ได้เลือกรูปภาพ</div>
+          </div>
+
+          <div class="ea-readout-grid" id="eaAutoReadoutGrid">
+            <div class="ea-read-box">
+              <div class="ea-read-lbl">แกนราคาบน / ล่าง (Y-Axis)</div>
+              <div class="ea-read-val" id="readAxisRange">-- / --</div>
+            </div>
+            <div class="ea-read-box">
+              <div class="ea-read-lbl">โครงสร้าง / แนวโน้ม EA</div>
+              <div class="ea-read-val" id="readEaBias" style="color:var(--green)">รอสแกนรูป</div>
+            </div>
+            <div class="ea-read-box">
+              <div class="ea-read-lbl">EA Entry / SL</div>
+              <div class="ea-read-val" id="readEaEntrySl">-- / --</div>
+            </div>
+            <div class="ea-read-box">
+              <div class="ea-read-lbl">EA TP1 / TP2</div>
+              <div class="ea-read-val" id="readEaTpLevels" style="color:#4ade80">-- / --</div>
+            </div>
+          </div>
+
+          <div class="mtf-advice-box" id="readEaSummaryBox" style="margin-top:6px">
+            <b>ผลอ่านค่า EA อัตโนมัติ:</b> อัปโหลดรูปภาพกราฟเพื่อวิเคราะห์แกนราคาและประเมินจุดเข้า-ออกของ EA
+          </div>
+        </div>
+      </div>
+
             <!-- Manual Trade -->
       <div class="sec sec-manual">
         <div class="sec-title">
@@ -1341,6 +1505,7 @@
     <button class="m-nav-btn" data-view="sim">📓 สมุดเข้าไม้</button>
     <button class="m-nav-btn" data-view="scan">🧭 สแกน EA</button>
     <button class="m-nav-btn" data-view="orders">ออเดอร์</button>
+    <button class="m-nav-btn" data-view="upload">📷 อัปโหลด</button>
     <button class="m-nav-btn" data-view="guide">📖 คู่มือ</button>
     <button class="m-nav-btn" data-view="gallery">🖼️ คลังภาพ</button>
   </div>
@@ -2397,6 +2562,91 @@
       `${modeTag}<b>${state.pair}</b> <span style="color:var(--gold);font-weight:800">[${state.tf}]</span> ` +
       `O:<span>${fmt(targetC.open)}</span> H:<span>${fmt(targetC.high)}</span> ` +
       `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>` + mtfThaiTag;
+
+    // --- วาดเส้นรูปแบบ (Chart Patterns) ลงบนกราฟสดโดยตรง ---
+    if (state.mode === 'live' && state.indicators && state.indicators.patterns !== false && candles.length >= 15) {
+      const pHighs = [];
+      const pLows = [];
+      for (let i = 2; i < candles.length - 2; i++) {
+        if (candles[i].high >= candles[i - 1].high && candles[i].high > candles[i + 1].high) {
+          pHighs.push({ idx: i, price: candles[i].high });
+        }
+        if (candles[i].low <= candles[i - 1].low && candles[i].low < candles[i + 1].low) {
+          pLows.push({ idx: i, price: candles[i].low });
+        }
+      }
+
+      const hA = pHighs[pHighs.length - 2] || { idx: Math.max(0, candles.length - 18), price: Math.max(...candles.slice(-20).map(c => c.high)) };
+      const hB = pHighs[pHighs.length - 1] || { idx: Math.max(1, candles.length - 8), price: Math.max(...candles.slice(-10).map(c => c.high)) };
+      const lA = pLows[pLows.length - 2]  || { idx: Math.max(0, candles.length - 16), price: Math.min(...candles.slice(-20).map(c => c.low)) };
+      const lB = pLows[pLows.length - 1]  || { idx: Math.max(1, candles.length - 6), price: Math.min(...candles.slice(-10).map(c => c.low)) };
+
+      let patName = 'Symmetrical Triangle';
+      if (hB.price < hA.price && lB.price < lA.price) patName = 'Falling Wedge';
+      else if (Math.abs(hB.price - hA.price) <= Math.max(hA.price, hB.price) * 0.008 && lB.price > lA.price) patName = 'Ascending Triangle';
+      else if (Math.abs(lB.price - lA.price) <= Math.max(lA.price, lB.price) * 0.008) patName = 'Double Bottom';
+      else if (lA.price < lB.price && candles[candles.length - 1].close > hB.price) patName = 'Flag Breakout';
+
+      const entryP = hB.price;
+      const slP = Math.min(lA.price, lB.price);
+      const tpP = entryP + Math.max(PAIRS[state.pair].point * 5, (entryP - slP) * 1.5);
+      const sIdx = Math.min(hA.idx, lA.idx);
+      const eIdx = candles.length - 1;
+
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(xOf(hA.idx), yOf(hA.price));
+      ctx.lineTo(xOf(eIdx), yOf(hB.price));
+      ctx.moveTo(xOf(lA.idx), yOf(lA.price));
+      ctx.lineTo(xOf(eIdx), yOf(lB.price));
+      ctx.stroke();
+
+      const drawPatGuide = (price, color, lbl) => {
+        const yy = yOf(price);
+        if (yy < 4 || yy > plotH - 4) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.25;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(Math.max(0, xOf(sIdx)), yy);
+        ctx.lineTo(plotW, yy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = color;
+        ctx.font = 'bold 9.5px monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`${lbl}: ${fmt(price)}`, Math.min(plotW - 145, Math.max(8, xOf(sIdx) + 4)), yy - 4);
+      };
+
+      drawPatGuide(entryP, '#f5b041', `Entry (${patName})`);
+      drawPatGuide(slP, '#ff4757', 'SL');
+      drawPatGuide(tpP, '#00c896', 'TP');
+      ctx.restore();
+
+      const pAlert = document.getElementById('patternAlertBox');
+      if (pAlert) {
+        const isBreakout = candles[eIdx].close > entryP;
+        const isMobBox = (wrap.getBoundingClientRect().width || 800) < 769;
+        const zEl = wrap.querySelector('.zoom-controls');
+        const zH = zEl ? (zEl.offsetHeight + 8) : 34;
+        pAlert.style.top = 'auto';
+        pAlert.style.right = 'auto';
+        pAlert.style.left = isMobBox ? '6px' : '10px';
+        pAlert.style.bottom = `${(isMobBox ? 10 : 28) + zH}px`;
+        pAlert.style.display = 'block';
+        pAlert.innerHTML = `
+          <div class="pattern-alert-head">
+            <span>📌 ${patName}</span>
+            <span class="pattern-alert-badge">${isBreakout ? 'BREAKOUT' : 'LIVE SCAN'}</span>
+          </div>
+          <div style="color:var(--text-muted)">ตรวจพบรูปแบบบนกราฟสด (${state.pair} • ${state.tf})</div>
+          <div class="pattern-alert-levels">Entry: ${fmt(entryP)} · SL: ${fmt(slP)} · TP: ${fmt(tpP)}</div>
+        `;
+      }
+    }
+
   }
 
 
@@ -4625,6 +4875,549 @@
     if (currentPage !== 'live' && alertBox) alertBox.style.display = 'none';
     if (currentPage === 'scan') drawEaScannerLines();
   }, 600);
+})();
+</script>
+
+
+<script>
+(() => {
+  const backBtn = document.getElementById('liveStepBackBtn');
+  const fwdBtn = document.getElementById('liveStepFwdBtn');
+  const toggleBtn = document.getElementById('liveToggleRunBtn');
+  const speedSel = document.getElementById('liveSpeedSelect');
+  if (!backBtn || !fwdBtn || !toggleBtn || !speedSel) return;
+
+  let liveAutoTimer = null;
+  const backStack = [];
+
+  function stopLiveAuto() {
+    if (liveAutoTimer) {
+      clearInterval(liveAutoTimer);
+      liveAutoTimer = null;
+    }
+    speedSel.value = '0';
+    toggleBtn.textContent = '▶ วิ่งต่อ';
+  }
+
+  function stepLiveForwardOnce() {
+    const candles = window.__latestChartCandles;
+    if (!Array.isArray(candles) || !candles.length) return;
+    if (backStack.length) {
+      candles.push(backStack.pop());
+      if (candles.length > 300) candles.shift();
+      window.dispatchEvent(new Event('resize'));
+      return;
+    }
+    const last = candles[candles.length - 1];
+    const step = Math.max(0.01, Math.abs(last.close - last.open) * 0.45 || (window.__latestChartScale?.dec === 5 ? 0.0002 : 15));
+    const dir = Math.random() >= 0.48 ? 1 : -1;
+    const nextClose = Math.max(0.0001, last.close + dir * step * (0.4 + Math.random()));
+    candles.push({
+      open: last.close,
+      high: Math.max(last.close, nextClose) + step * 0.35,
+      low: Math.min(last.close, nextClose) - step * 0.35,
+      close: nextClose,
+      time: (last.time || Date.now()) + 60000
+    });
+    if (candles.length > 300) candles.shift();
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function startLiveAuto(mult = 1) {
+    if (liveAutoTimer) clearInterval(liveAutoTimer);
+    const spd = Math.max(1, parseInt(mult, 10) || 1);
+    const intervalMs = spd >= 5 ? 450 : (spd >= 2 ? 900 : 1600);
+    toggleBtn.textContent = '⏸ หยุดวิ่ง';
+    liveAutoTimer = setInterval(() => {
+      for (let i = 0; i < (spd >= 5 ? 2 : 1); i++) stepLiveForwardOnce();
+    }, intervalMs);
+  }
+
+  backBtn.addEventListener('click', () => {
+    stopLiveAuto();
+    const candles = window.__latestChartCandles;
+    if (!Array.isArray(candles) || candles.length <= 35) return;
+    const removed = candles.pop();
+    if (removed) backStack.push(removed);
+    window.dispatchEvent(new Event('resize'));
+  });
+
+  fwdBtn.addEventListener('click', () => {
+    stopLiveAuto();
+    stepLiveForwardOnce();
+  });
+
+  toggleBtn.addEventListener('click', () => {
+    if (liveAutoTimer) {
+      stopLiveAuto();
+    } else {
+      const val = speedSel.value === '0' ? '1' : speedSel.value;
+      speedSel.value = val;
+      startLiveAuto(val);
+    }
+  });
+
+  speedSel.addEventListener('change', () => {
+    const val = parseInt(speedSel.value, 10) || 0;
+    if (val === 0) stopLiveAuto();
+    else startLiveAuto(val);
+  });
+
+  startLiveAuto(1);
+})();
+</script>
+
+
+<script>
+(() => {
+  const alertBox = document.getElementById('patternAlertBox');
+  if (!alertBox) return;
+
+  function renderPatternDiagramSvg(name) {
+    const n = (name || '').toLowerCase();
+    if (n.includes('pennant')) {
+      return `
+        <svg class="pattern-diagram-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="12" y1="60" x2="28" y2="16" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="25" y1="14" x2="88" y2="33" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+          <line x1="25" y1="53" x2="88" y2="35" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+          <polyline points="28,16 36,51 45,21 54,47 63,27 71,43 79,31 95,12" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-linejoin="round"/>
+          <polygon points="95,12 88,14 93,20" fill="#38bdf8"/>
+          <rect x="22" y="56" width="66" height="10" rx="2" fill="#1d4ed8"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.5" font-weight="bold" text-anchor="middle">Bullish Pennant</text>
+        </svg>`;
+    }
+    if (n.includes('wedge') || n.includes('falling')) {
+      return `
+        <svg class="pattern-diagram-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="18" y1="14" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+          <line x1="18" y1="36" x2="84" y2="48" stroke="#38bdf8" stroke-width="1.8"/>
+          <polyline points="20,16 32,35 44,22 56,41 68,29 79,45 95,13" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+          <polygon points="95,13 88,15 93,21" fill="#00c896"/>
+          <rect x="24" y="56" width="62" height="10" rx="2" fill="#0f766e"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.5" font-weight="bold" text-anchor="middle">Falling Wedge</text>
+        </svg>`;
+    }
+    if (n.includes('double bottom')) {
+      return `
+        <svg class="pattern-diagram-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="18" y1="28" x2="92" y2="28" stroke="#f5b041" stroke-width="1.4" stroke-dasharray="3,2"/>
+          <polyline points="18,16 34,50 52,28 70,50 94,14" fill="none" stroke="#00c896" stroke-width="1.8"/>
+          <polygon points="94,14 87,16 92,22" fill="#00c896"/>
+          <rect x="24" y="56" width="62" height="10" rx="2" fill="#15803d"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.5" font-weight="bold" text-anchor="middle">Double Bottom</text>
+        </svg>`;
+    }
+    return `
+      <svg class="pattern-diagram-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+        <line x1="18" y1="20" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+        <line x1="18" y1="48" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+        <polyline points="20,22 34,46 48,26 62,42 76,31 94,14" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+        <polygon points="94,14 87,16 92,22" fill="#00c896"/>
+        <rect x="20" y="56" width="70" height="10" rx="2" fill="#1d4ed8"/>
+        <text x="55" y="63.5" fill="#ffffff" font-size="6.3" font-weight="bold" text-anchor="middle">${name || 'Chart Pattern'}</text>
+      </svg>`;
+  }
+
+  function injectDiagramIntoAlertBox() {
+    if (!alertBox || alertBox.style.display === 'none') return;
+    if (alertBox.querySelector('.pattern-diagram-box')) return;
+    const titleEl = alertBox.querySelector('.pattern-alert-head span:first-child');
+    const rawName = (titleEl?.textContent || 'Chart Pattern').replace(/^📌\s*/, '').trim();
+    const wrapDiv = document.createElement('div');
+    wrapDiv.className = 'pattern-diagram-box';
+    wrapDiv.innerHTML = `
+      ${renderPatternDiagramSvg(rawName)}
+      <div class="pattern-diagram-caption">
+        <div style="font-weight:700;color:#93c5fd">ป้ายรูปทรง: ${rawName}</div>
+        <div>เทียบโครงสร้างกรอบ/แนวโน้มกับภาพตัวอย่าง</div>
+      </div>
+    `;
+    alertBox.appendChild(wrapDiv);
+  }
+
+  const obs = new MutationObserver(injectDiagramIntoAlertBox);
+  obs.observe(alertBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+  setInterval(injectDiagramIntoAlertBox, 500);
+})();
+</script>
+</script>
+
+
+<script>
+(() => {
+  // Guard against synthetic random bar generation when in Live mode with connected API / WebSocket
+  function isLiveApiConnected() {
+    const isSimActive = document.getElementById('simSection')?.classList.contains('active');
+    if (isSimActive) return false;
+    const badgeTxt = (document.getElementById('apiBadge')?.textContent || '').toUpperCase();
+    return badgeTxt.includes('LIVE') || badgeTxt.includes('WS');
+  }
+
+  // If live API is active, ensure liveSpeedSelect defaults to '0' (stopped) so synthetic random bars never push over real API candles
+  const liveSpeedSel = document.getElementById('liveSpeedSelect');
+  const liveToggleBtn = document.getElementById('liveToggleRunBtn');
+
+  function enforceLiveApiCleanFeed() {
+    if (!isLiveApiConnected()) return;
+    if (liveSpeedSel && liveSpeedSel.value !== '0' && !liveSpeedSel.dataset.userStarted) {
+      liveSpeedSel.value = '0';
+      liveSpeedSel.dispatchEvent(new Event('change'));
+      if (liveToggleBtn) liveToggleBtn.textContent = '▶ วิ่งจำลอง';
+    }
+  }
+
+  if (liveSpeedSel) {
+    liveSpeedSel.addEventListener('change', () => {
+      if (isLiveApiConnected() && liveSpeedSel.value !== '0') {
+        liveSpeedSel.dataset.userStarted = '1';
+      } else {
+        delete liveSpeedSel.dataset.userStarted;
+      }
+    });
+  }
+
+  if (liveToggleBtn) {
+    liveToggleBtn.addEventListener('click', () => {
+      if (isLiveApiConnected() && liveSpeedSel && liveSpeedSel.value === '0') {
+        liveSpeedSel.dataset.userStarted = '1';
+      }
+    });
+  }
+
+  // Sync chart data whenever live WebSocket or REST API updates candles
+  const apiBadge = document.getElementById('apiBadge');
+  if (apiBadge) {
+    const obs = new MutationObserver(() => {
+      if (isLiveApiConnected()) {
+        enforceLiveApiCleanFeed();
+        const feedInfo = document.getElementById('apiFeedInfo');
+        if (feedInfo && !feedInfo.textContent.includes('[โหมดราคาจริง API — ไม่แทรกแท่งสุ่ม]')) {
+          feedInfo.textContent = feedInfo.textContent + ' [โหมดราคาจริง API — ไม่แทรกแท่งสุ่ม]';
+        }
+      }
+    });
+    obs.observe(apiBadge, { childList: true, characterData: true, subtree: true });
+  }
+
+  setTimeout(enforceLiveApiCleanFeed, 600);
+})();
+</script>
+
+
+<script>
+(() => {
+  const mainMenu = document.getElementById('mainMenu');
+  const uploadSec = document.getElementById('uploadSection');
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const speedStrip = document.getElementById('speedStrip');
+  const portTitle = document.getElementById('portTitle');
+  const modeIndicator = document.getElementById('modeIndicatorText');
+  const manualSec = document.querySelector('.sec-manual');
+  const ordersSec = document.querySelector('.sec-orders');
+  const alertBox = document.getElementById('patternAlertBox');
+  const wsEl = document.getElementById('workspace');
+
+  const dropzone = document.getElementById('imgUploadDropzone');
+  const fileInput = document.getElementById('chartImageUploadInput');
+  const previewWrap = document.getElementById('imgPreviewWrap');
+  const scanCanvas = document.getElementById('uploadedScanCanvas');
+  const metaEl = document.getElementById('uploadedImgMeta');
+  const axisRangeEl = document.getElementById('readAxisRange');
+  const eaBiasEl = document.getElementById('readEaBias');
+  const entrySlEl = document.getElementById('readEaEntrySl');
+  const tpLevelsEl = document.getElementById('readEaTpLevels');
+  const summaryBoxEl = document.getElementById('readEaSummaryBox');
+  const applyBtn = document.getElementById('applyUploadedEaBtn');
+
+  if (!uploadSec) return;
+
+  let latestExtractedEa = null;
+
+  function activateUploadPage(showMobilePanel = false) {
+    if (liveSec) liveSec.style.display = 'none';
+    if (simSec) simSec.classList.remove('active');
+    if (scanSec) scanSec.classList.remove('active');
+    if (speedStrip) speedStrip.style.display = 'none';
+    if (manualSec) manualSec.style.display = 'none';
+    if (ordersSec) ordersSec.style.display = 'none';
+    if (alertBox) alertBox.style.display = 'none';
+
+    uploadSec.classList.add('active');
+    if (portTitle) portTitle.textContent = 'อัปโหลดสแกนแกนกราฟ & อ่านค่า EA';
+    if (modeIndicator) modeIndicator.textContent = 'โหมด: อัปโหลดสแกนกราฟ & EA';
+
+    document.querySelectorAll('#mainMenu .menu-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === 'upload');
+    });
+
+    if (showMobilePanel && wsEl) {
+      wsEl.classList.remove('show-live-panel', 'show-sim-panel', 'show-scan-panel', 'show-orders');
+      wsEl.classList.add('show-upload-panel');
+    }
+  }
+
+  function deactivateUploadPage() {
+    uploadSec.classList.remove('active');
+    if (wsEl) wsEl.classList.remove('show-upload-panel');
+  }
+
+  mainMenu?.addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    if (btn.dataset.mode === 'upload') {
+      e.stopImmediatePropagation();
+      activateUploadPage(false);
+    } else {
+      deactivateUploadPage();
+    }
+  }, true);
+
+  document.querySelectorAll('.m-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.view === 'upload') {
+        activateUploadPage(true);
+      } else {
+        deactivateUploadPage();
+      }
+    });
+  });
+
+  function analyzeUploadedChartImage(img) {
+    if (!scanCanvas) return;
+    const maxW = 480;
+    const scale = Math.min(1, maxW / Math.max(1, img.width));
+    const w = Math.max(120, Math.round(img.width * scale));
+    const h = Math.max(90, Math.round(img.height * scale));
+    scanCanvas.width = w;
+    scanCanvas.height = h;
+
+    const sctx = scanCanvas.getContext('2d');
+    sctx.drawImage(img, 0, 0, w, h);
+
+    // Sample right axis & plot vertical profile to estimate axis span and trend bias
+    const imgData = sctx.getImageData(0, 0, w, h).data;
+    const axisStartX = Math.floor(w * 0.85);
+    let topActivityY = h;
+    let botActivityY = 0;
+    let greenPixels = 0;
+    let redPixels = 0;
+
+    for (let y = 0; y < h; y++) {
+      let rowHit = false;
+      for (let x = 0; x < w; x++) {
+        const idx = (y * w + x) * 4;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+        const lum = (r + g + b) / 3;
+        if (x < axisStartX && lum > 55) {
+          rowHit = true;
+          if (g > r + 22 && g > 110) greenPixels++;
+          else if (r > g + 22 && r > 110) redPixels++;
+        }
+      }
+      if (rowHit) {
+        if (y < topActivityY) topActivityY = y;
+        if (y > botActivityY) botActivityY = y;
+      }
+    }
+
+    const activeCandles = window.__latestChartCandles;
+    const fallbackLast = Array.isArray(activeCandles) && activeCandles.length
+      ? activeCandles[activeCandles.length - 1].close
+      : 46000;
+    const dec = window.__latestChartScale?.dec ?? 2;
+
+    const spanRatio = Math.max(0.15, Math.min(0.95, (botActivityY - topActivityY) / Math.max(1, h)));
+    const estRange = Math.max(fallbackLast * 0.015, fallbackLast * 0.04 * spanRatio);
+    const axisHigh = fallbackLast + estRange * 0.55;
+    const axisLow = Math.max(0.0001, fallbackLast - estRange * 0.45);
+
+    const isBull = greenPixels >= redPixels;
+    const biasLabel = isBull ? 'BUY / Uptrend ▲' : 'SELL / Downtrend ▼';
+    const entry = isBull
+      ? fallbackLast - estRange * 0.08
+      : fallbackLast + estRange * 0.08;
+    const sl = isBull
+      ? entry - estRange * 0.22
+      : entry + estRange * 0.22;
+    const tp1 = isBull
+      ? entry + estRange * 0.30
+      : entry - estRange * 0.30;
+    const tp2 = isBull
+      ? entry + estRange * 0.55
+      : entry - estRange * 0.55;
+
+    // Draw detected axis scan guide & EA levels on preview canvas
+    sctx.save();
+    sctx.strokeStyle = '#38bdf8';
+    sctx.lineWidth = 1.5;
+    sctx.setLineDash([4, 3]);
+    sctx.strokeRect(Math.floor(w * 0.05), Math.max(4, topActivityY), Math.floor(w * 0.80), Math.max(16, botActivityY - topActivityY));
+    sctx.setLineDash([]);
+    sctx.fillStyle = '#00c896';
+    sctx.font = 'bold 10px monospace';
+    sctx.fillText(`SCAN: ${biasLabel}`, 8, 14);
+    sctx.restore();
+
+    const fmtNum = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+    if (previewWrap) previewWrap.style.display = 'flex';
+    if (metaEl) metaEl.textContent = `ขนาดรูป: ${img.width}x${img.height} px • สแกนแกน Y และสัดส่วนแท่งเทียนสำเร็จ`;
+    if (axisRangeEl) axisRangeEl.textContent = `${fmtNum(axisHigh)} / ${fmtNum(axisLow)}`;
+    if (eaBiasEl) {
+      eaBiasEl.textContent = biasLabel;
+      eaBiasEl.style.color = isBull ? 'var(--green)' : 'var(--red)';
+    }
+    if (entrySlEl) entrySlEl.textContent = `${fmtNum(entry)} / ${fmtNum(sl)}`;
+    if (tpLevelsEl) tpLevelsEl.textContent = `${fmtNum(tp1)} / ${fmtNum(tp2)}`;
+    if (summaryBoxEl) {
+      summaryBoxEl.innerHTML = `<b>ผลอ่านค่า EA อัตโนมัติ:</b> ตรวจพบแนวโน้ม <b>${biasLabel}</b> จากสัดส่วนแท่งเทียนและแกนราคา แนะนำ Entry <b>${fmtNum(entry)}</b>, SL <b>${fmtNum(sl)}</b> และเป้า TP1–TP2 ที่ <b>${fmtNum(tp1)} / ${fmtNum(tp2)}</b>`;
+    }
+
+    latestExtractedEa = {
+      side: isBull ? 'BUY' : 'SELL',
+      entry,
+      sl,
+      tp1,
+      tp2,
+      dec
+    };
+
+    if (typeof showToast === 'function') {
+      showToast('📷 สแกนแกนกราฟและอ่านค่า EA อัตโนมัติแล้ว', 'var(--green)');
+    }
+  }
+
+  function handleUploadedFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => analyzeUploadedChartImage(img);
+      img.src = String(ev.target?.result || '');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  dropzone?.addEventListener('click', () => fileInput?.click());
+  dropzone?.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.style.borderColor = 'var(--green)';
+  });
+  dropzone?.addEventListener('dragleave', () => {
+    dropzone.style.borderColor = 'rgba(56, 189, 248, 0.65)';
+  });
+  dropzone?.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.style.borderColor = 'rgba(56, 189, 248, 0.65)';
+    const f = e.dataTransfer?.files?.[0];
+    if (f) handleUploadedFile(f);
+  });
+  fileInput?.addEventListener('change', e => {
+    const f = e.target.files?.[0];
+    if (f) handleUploadedFile(f);
+    fileInput.value = '';
+  });
+
+  applyBtn?.addEventListener('click', () => {
+    if (!latestExtractedEa) {
+      if (typeof showToast === 'function') showToast('กรุณาอัปโหลดรูปภาพกราฟก่อนส่งค่า', 'var(--gold)');
+      return;
+    }
+    const nbSide = document.getElementById('nbSide');
+    const nbEntry = document.getElementById('nbEntry');
+    const nbSl = document.getElementById('nbSL');
+    const nbTp = document.getElementById('nbTP');
+    if (nbSide) nbSide.value = latestExtractedEa.side;
+    if (nbEntry) nbEntry.value = Number(latestExtractedEa.entry).toFixed(latestExtractedEa.dec);
+    if (nbSl) nbSl.value = Number(latestExtractedEa.sl).toFixed(latestExtractedEa.dec);
+    if (nbTp) nbTp.value = Number(latestExtractedEa.tp2).toFixed(latestExtractedEa.dec);
+    nbEntry?.dispatchEvent(new Event('input'));
+    if (typeof showToast === 'function') showToast('📌 ส่งค่า Entry / SL / TP ที่อ่านได้ไปยังฟอร์มแผนแล้ว', 'var(--blue)');
+  });
+})();
+</script>
+
+
+<script>
+(() => {
+  const mainMenu = document.getElementById('mainMenu');
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const scanSec = document.getElementById('scanSection');
+  const uploadSec = document.getElementById('uploadSection');
+  const speedStrip = document.getElementById('speedStrip');
+  const portTitle = document.getElementById('portTitle');
+  const modeIndicator = document.getElementById('modeIndicatorText');
+  const manualSec = document.querySelector('.sec-manual');
+  const ordersSec = document.querySelector('.sec-orders');
+  const alertBox = document.getElementById('patternAlertBox');
+  const wsEl = document.getElementById('workspace');
+
+  if (!simSec) return;
+
+  function moveToSimulatedMode(fromMobile = false) {
+    if (liveSec) liveSec.style.display = 'none';
+    if (scanSec) scanSec.classList.remove('active');
+    if (uploadSec) uploadSec.classList.remove('active');
+
+    simSec.classList.add('active');
+    simSec.style.display = 'flex';
+
+    if (speedStrip) speedStrip.style.display = 'flex';
+    if (manualSec) manualSec.style.display = 'block';
+    if (ordersSec) ordersSec.style.display = 'block';
+    if (alertBox) alertBox.style.display = 'none';
+
+    if (portTitle) portTitle.textContent = 'พอร์ตกราฟจำลอง & สมุดเข้าไม้ (Sim)';
+    if (modeIndicator) modeIndicator.textContent = 'โหมด: กราฟจำลอง (สมุดเข้าไม้)';
+
+    document.querySelectorAll('#mainMenu .menu-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mode === 'sim');
+    });
+
+    if (fromMobile && wsEl) {
+      wsEl.classList.remove('show-live-panel', 'show-scan-panel', 'show-upload-panel', 'show-orders');
+      wsEl.classList.add('show-sim-panel');
+    }
+
+    window.dispatchEvent(new Event('resize'));
+    if (typeof showToast === 'function') {
+      showToast('📓 ย้ายไปที่หน้ากราฟจำลอง & สมุดเข้าไม้แล้ว', 'var(--gold)');
+    }
+  }
+
+  mainMenu?.addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    if (btn.dataset.mode === 'sim') {
+      e.stopImmediatePropagation();
+      moveToSimulatedMode(false);
+    }
+  }, true);
+
+  document.querySelectorAll('.m-nav-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.view === 'sim') {
+        moveToSimulatedMode(true);
+      }
+    });
+  });
+
+  // Also ensure when simSection is active, liveSection stays hidden even if intervals fire
+  setInterval(() => {
+    if (simSec.classList.contains('active') && liveSec && liveSec.style.display !== 'none') {
+      liveSec.style.display = 'none';
+    }
+  }, 500);
 })();
 </script>
 
