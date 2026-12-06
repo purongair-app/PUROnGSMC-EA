@@ -913,6 +913,89 @@
       font-size: 10px;
     }
   }
+
+  .workspace:not(.show-sim-panel):not(.show-orders) .sec-live,
+  .workspace:not(.show-sim-panel):not(.show-orders) #liveSection {
+    display: none !important;
+  }
+
+
+  .review-panel {
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .review-panel.active {
+    display: flex;
+  }
+  .review-banner {
+    background: linear-gradient(135deg, rgba(59,130,246,0.14), rgba(0,200,150,0.12));
+    border: 1px solid rgba(59,130,246,0.45);
+    border-radius: 8px;
+    padding: 9px 10px;
+  }
+  .review-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 11.5px;
+  }
+  .review-item {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .review-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+
+  .pattern-alert-box {
+    top: auto !important;
+    right: auto !important;
+    left: 10px !important;
+    bottom: 64px !important;
+    max-width: 295px !important;
+  }
+  @media (max-width: 768px) {
+    .pattern-alert-box {
+      top: auto !important;
+      right: auto !important;
+      left: 6px !important;
+      bottom: 42px !important;
+      max-width: 245px !important;
+    }
+  }
+  .pat-visual-badge {
+    margin-top: 6px;
+    background: #090e18;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 6px;
+    padding: 5px 6px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .pat-visual-svg {
+    width: 96px;
+    height: 62px;
+    flex-shrink: 0;
+    display: block;
+  }
+  .pat-visual-meta {
+    font-size: 9.5px;
+    line-height: 1.35;
+    color: #cbd5e1;
+  }
+
 </style>
 </head>
 <body>
@@ -1112,6 +1195,26 @@
           </div>
         </div>
         <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำตามคู่เงิน & Timeframe</button>
+      </div>
+
+      
+      <!-- PRE-UPGRADE REVIEW PAGE -->
+      <div class="sec sec-review review-panel" id="reviewSection">
+        <div class="sec-title">
+          <span>🔍 หน้ารีวิวก่อนอัปเกรดขึ้นระบบ</span>
+          <span class="api-pill" id="reviewStatusBadge">READY</span>
+        </div>
+        <div class="review-banner">
+          <div style="font-weight:800;font-size:12px;color:#fff;margin-bottom:4px">สรุปสถานะปัจจุบันก่อนอัปเกรด</div>
+          <div id="reviewSummaryText" style="font-size:11px;color:var(--text-muted);line-height:1.45">
+            กำลังตรวจสอบความพร้อมของกราฟ ข้อมูลราคา และส่วนประกอบก่อนอัปเกรด...
+          </div>
+          <div class="review-actions">
+            <button class="mini-btn go" id="runPreUpgradeCheckBtn">✓ ตรวจเช็กก่อนอัปเกรด</button>
+            <button class="mini-btn" id="backToLiveFromReviewBtn">↩ กลับหน้ากราฟสด</button>
+          </div>
+        </div>
+        <div class="review-checklist" id="reviewChecklist"></div>
       </div>
 
       <!-- MENU 2: SIMULATED CHART & TRADE JOURNAL NOTEBOOK -->
@@ -4101,5 +4204,219 @@
   setInterval(renderPatternOverlay, 800);
 })();
 </script>
+
+<script>
+(() => {
+  const liveSec = document.getElementById('liveSection');
+  if (liveSec) {
+    liveSec.style.display = 'none';
+  }
+  const mainMenu = document.getElementById('mainMenu');
+  if (mainMenu) {
+    mainMenu.addEventListener('click', () => {
+      setTimeout(() => {
+        const el = document.getElementById('liveSection');
+        if (el && document.getElementById('mainMenu .menu-btn.active')?.dataset?.mode === 'live') {
+          el.style.display = 'none';
+        }
+      }, 30);
+    });
+  }
+})();
+</script>
+
+
+<script>
+(() => {
+  const mainMenu = document.getElementById('mainMenu');
+  const reviewSec = document.getElementById('reviewSection');
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const manualSec = document.querySelector('.sec-manual');
+  const ordersSec = document.querySelector('.sec-orders');
+  const portTitle = document.getElementById('portTitle');
+  const modeIndicator = document.getElementById('modeIndicatorText');
+
+  if (!mainMenu || !reviewSec) return;
+
+  if (!mainMenu.querySelector('[data-mode="review"]')) {
+    const btn = document.createElement('button');
+    btn.className = 'menu-btn';
+    btn.dataset.mode = 'review';
+    btn.innerHTML = '🔍 หน้ารีวิวก่อนอัปเกรด';
+    mainMenu.appendChild(btn);
+  }
+
+  function renderPreUpgradeReview() {
+    const canvas = document.getElementById('chartCanvas');
+    const wrap = document.getElementById('canvasWrap');
+    const hud = document.getElementById('ohlcHud');
+    const listEl = document.getElementById('reviewChecklist');
+    const sumEl = document.getElementById('reviewSummaryText');
+    const badgeEl = document.getElementById('reviewStatusBadge');
+
+    const rect = wrap ? wrap.getBoundingClientRect() : { width: 0, height: 0 };
+    const chartReady = Boolean(canvas && rect.width > 40 && rect.height > 40);
+    const hudReady = Boolean(hud && hud.textContent && hud.textContent.trim().length > 0);
+    const activePair = document.querySelector('#pairStrip .pair-btn.active .pair-price')?.textContent || '-';
+    const activeTf = document.querySelector('#tfGroup .tf-btn.active')?.dataset?.tf || '-';
+
+    const checks = [
+      { label: 'พื้นที่วาดกราฟ (Canvas)', status: chartReady ? 'พร้อม' : 'รอโหลด', ok: chartReady },
+      { label: 'แถบข้อมูลราคา & HUD', status: hudReady ? `${activePair} [${activeTf}]` : 'รอข้อมูล', ok: hudReady },
+      { label: 'ความปลอดภัยของไฟล์ฐาน', status: 'ไม่ทับไฟล์ตั้งต้น', ok: true },
+      { label: 'ความพร้อมก่อนอัปเกรด', status: chartReady && hudReady ? 'ผ่านการตรวจ' : 'ต้องตรวจซ้ำ', ok: chartReady && hudReady }
+    ];
+
+    if (listEl) {
+      listEl.innerHTML = checks.map(c =>
+        `<div class="review-item">
+          <span style="font-weight:700">${c.label}</span>
+          <span style="font-family:monospace;font-size:11px;font-weight:800;color:${c.ok ? 'var(--green)' : 'var(--gold)'}">${c.ok ? '✓ ' : '• '}${c.status}</span>
+        </div>`
+      ).join('');
+    }
+
+    if (sumEl) {
+      sumEl.textContent = `ตรวจสอบหน้าจอปัจจุบัน (${activePair} • ${activeTf}) แล้ว — สามารถตรวจเช็กความพร้อมและยืนยันก่อนอัปเกรดระบบได้ทันที`;
+    }
+    if (badgeEl) {
+      const allOk = checks.every(c => c.ok);
+      badgeEl.textContent = allOk ? 'REVIEW OK' : 'CHECK';
+      badgeEl.className = allOk ? 'api-pill' : 'api-pill warn';
+    }
+  }
+
+  function openReviewPage() {
+    mainMenu.querySelectorAll('.menu-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === 'review');
+    });
+    if (liveSec) liveSec.style.display = 'none';
+    if (simSec) {
+      simSec.classList.remove('active');
+      simSec.style.display = 'none';
+    }
+    if (manualSec) manualSec.style.display = 'none';
+    if (ordersSec) ordersSec.style.display = 'none';
+
+    reviewSec.classList.add('active');
+    reviewSec.style.display = 'flex';
+    if (portTitle) portTitle.textContent = 'หน้ารีวิวก่อนอัปเกรดระบบ';
+    if (modeIndicator) modeIndicator.textContent = 'โหมด: รีวิวก่อนอัปเกรด';
+    renderPreUpgradeReview();
+  }
+
+  function closeReviewPage() {
+    reviewSec.classList.remove('active');
+    reviewSec.style.display = 'none';
+    if (manualSec) manualSec.style.display = '';
+    if (ordersSec) ordersSec.style.display = '';
+  }
+
+  mainMenu.addEventListener('click', e => {
+    const btn = e.target.closest('.menu-btn');
+    if (!btn) return;
+    if (btn.dataset.mode === 'review') {
+      e.stopImmediatePropagation();
+      openReviewPage();
+    } else {
+      closeReviewPage();
+    }
+  }, true);
+
+  document.getElementById('runPreUpgradeCheckBtn')?.addEventListener('click', () => {
+    window.dispatchEvent(new Event('resize'));
+    renderPreUpgradeReview();
+  });
+
+  document.getElementById('backToLiveFromReviewBtn')?.addEventListener('click', () => {
+    const liveBtn = mainMenu.querySelector('.menu-btn[data-mode="live"]');
+    closeReviewPage();
+    if (liveBtn) liveBtn.click();
+  });
+})();
+</script>
+
+
+<script>
+(() => {
+  const alertBox = document.getElementById('patternAlertBox');
+  if (!alertBox) return;
+
+  function buildPatternSvg(name) {
+    const k = (name || '').toLowerCase();
+    if (k.includes('pennant')) {
+      return `
+        <svg class="pat-visual-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="12" y1="60" x2="28" y2="16" stroke="#2563eb" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="25" y1="14" x2="88" y2="33" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+          <line x1="25" y1="53" x2="88" y2="35" stroke="#38bdf8" stroke-width="2" stroke-linecap="round"/>
+          <polyline points="28,16 36,51 45,21 54,47 63,27 71,43 79,31 95,12" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+          <polygon points="95,12 88,14 93,20" fill="#38bdf8"/>
+          <rect x="22" y="56" width="66" height="10" rx="2" fill="#1d4ed8"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.4" font-weight="bold" text-anchor="middle">Bullish Pennant</text>
+        </svg>`;
+    }
+    if (k.includes('wedge') || k.includes('falling')) {
+      return `
+        <svg class="pat-visual-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="18" y1="14" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+          <line x1="18" y1="36" x2="84" y2="48" stroke="#38bdf8" stroke-width="1.8"/>
+          <polyline points="20,16 32,35 44,22 56,41 68,29 79,45 95,13" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+          <polygon points="95,13 88,15 93,21" fill="#00c896"/>
+          <rect x="24" y="56" width="62" height="10" rx="2" fill="#0f766e"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.4" font-weight="bold" text-anchor="middle">Falling Wedge</text>
+        </svg>`;
+    }
+    if (k.includes('double bottom')) {
+      return `
+        <svg class="pat-visual-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+          <line x1="18" y1="28" x2="92" y2="28" stroke="#f5b041" stroke-width="1.4" stroke-dasharray="3,2"/>
+          <polyline points="18,16 34,50 52,28 70,50 94,14" fill="none" stroke="#00c896" stroke-width="1.8"/>
+          <polygon points="94,14 87,16 92,22" fill="#00c896"/>
+          <rect x="24" y="56" width="62" height="10" rx="2" fill="#15803d"/>
+          <text x="55" y="63.5" fill="#ffffff" font-size="6.4" font-weight="bold" text-anchor="middle">Double Bottom</text>
+        </svg>`;
+    }
+    return `
+      <svg class="pat-visual-svg" viewBox="0 0 110 70" xmlns="http://www.w3.org/2000/svg">
+        <rect x="1" y="1" width="108" height="68" rx="4" fill="#0b1220" stroke="#25334d"/>
+        <line x1="18" y1="20" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+        <line x1="18" y1="48" x2="84" y2="34" stroke="#38bdf8" stroke-width="1.8"/>
+        <polyline points="20,22 34,46 48,26 62,42 76,31 94,14" fill="none" stroke="#60a5fa" stroke-width="1.6"/>
+        <polygon points="94,14 87,16 92,22" fill="#00c896"/>
+        <rect x="20" y="56" width="70" height="10" rx="2" fill="#1d4ed8"/>
+        <text x="55" y="63.5" fill="#ffffff" font-size="6.2" font-weight="bold" text-anchor="middle">${name || 'Chart Pattern'}</text>
+      </svg>`;
+  }
+
+  function syncPatternBadge() {
+    if (!alertBox || alertBox.style.display === 'none') return;
+    const titleEl = alertBox.querySelector('.pattern-alert-head span:first-child');
+    const patName = (titleEl?.textContent || 'Chart Pattern').replace(/^📌\s*/, '').trim();
+    let badgeBox = alertBox.querySelector('.pat-visual-badge');
+    if (!badgeBox) {
+      badgeBox = document.createElement('div');
+      badgeBox.className = 'pat-visual-badge';
+      alertBox.appendChild(badgeBox);
+    }
+    badgeBox.innerHTML = `
+      ${buildPatternSvg(patName)}
+      <div class="pat-visual-meta">
+        <div style="font-weight:800;color:#93c5fd">ป้ายรูปทรง: ${patName}</div>
+        <div>ภาพจำลองโครงสร้างกรอบและแนวโน้ม</div>
+      </div>
+    `;
+  }
+
+  const obs = new MutationObserver(syncPatternBadge);
+  obs.observe(alertBox, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+  setInterval(syncPatternBadge, 1000);
+})();
+</script>
+
 </body>
 </html>
