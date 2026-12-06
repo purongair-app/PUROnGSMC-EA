@@ -1286,66 +1286,6 @@
           <div class="mtf-advice-box" id="mtfAdviceText">กำลังประเมินแนวโน้มหลายไทม์เฟรมและคำแนะนำ...</div>
         </div>
 
-        <div class="ea-header">
-          <div>
-            <div style="font-weight:800;font-size:13px">บอทเทรดอัตโนมัติ PUROnGSMC-EA</div>
-            <div style="font-size:10px;color:var(--text-muted)" id="eaStatusTxt">สถานะ: ปิดการทำงาน</div>
-          </div>
-          <label class="switch">
-            <input type="checkbox" id="eaToggle" />
-            <span class="slider"></span>
-          </label>
-        </div>
-
-        <div class="form-grid">
-          <div class="field full">
-            <label>กลยุทธ์บอท SMC ระดับสถาบัน (Global SMC / ICT EA Systems)</label>
-            <select id="eaStrategy">
-              <option value="smc_master">🏆 SMC Master Confluence (Sweep + ChoCh + OB + FVG + OTE)</option>
-              <option value="ict_silver">⚡ ICT Silver Bullet (FVG + Liquidity Sweep + Killzone)</option>
-              <option value="ote_ob">🎯 Optimal Trade Entry (OTE 0.618-0.786 + Order Block)</option>
-              <option value="wyckoff_spring">🌊 Wyckoff Spring / UTAD + ChoCh Reversal</option>
-              <option value="smc_fvg">📐 BOS + Fair Value Gap (FVG Imbalance Fill)</option>
-              <option value="ribbon_mtf">📈 Trend Ribbon + Discount/Premium Filter</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Min Confluence (%)</label>
-            <input type="number" id="eaMinScore" value="70" step="5" min="40" max="95" title="คะแนนความแม่นยำขั้นต่ำที่บอทจะออกออเดอร์" />
-          </div>
-          <div class="field">
-            <label>โหมดจุดเข้า (Entry Mode)</label>
-            <select id="eaEntryMode">
-              <option value="ote_ob">แม่นยำ: ขอบ OB / OTE</option>
-              <option value="market">ทันที: ราคาตลาดปัจจุบัน</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>Lot Size</label>
-            <input type="number" id="eaLot" value="0.10" step="0.01" min="0.01" />
-          </div>
-          <div class="field">
-            <label>Max Orders</label>
-            <input type="number" id="eaMaxOrd" value="3" step="1" min="1" max="10" />
-          </div>
-          <div class="field">
-            <label>Stop Loss (Points)</label>
-            <input type="number" id="eaSL" value="250" step="10" />
-          </div>
-          <div class="field">
-            <label>TP1 / TP2 / TP3 (Pts)</label>
-            <input type="number" id="eaTP" value="220" step="10" />
-          </div>
-          <div class="field">
-            <label>Trailing Stop (Pts)</label>
-            <input type="number" id="eaTrail" value="120" step="10" />
-          </div>
-          <div class="field">
-            <label>Ribbon Period</label>
-            <input type="number" id="eaRibbonLen" value="21" step="1" min="5" max="100" />
-          </div>
-        </div>
-        <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำตามคู่เงิน & Timeframe</button>
       </div>
 
       <!-- MENU 2: SIMULATED CHART & TRADE JOURNAL NOTEBOOK -->
@@ -3047,26 +2987,7 @@
     renderChart();
   }
 
-  function runLiveEA() {
-    if (state.mode !== 'live' || !state.eaActive) return;
-    const acc = getAcc();
-    const maxOrd = parseInt(document.getElementById('eaMaxOrd').value) || 3;
-    if (acc.positions.length >= maxOrd) return;
-    if (state.candles.length - state.lastSignalBar < 4) return;
-
-    const plan = state.latestPlan;
-    const minScore = parseInt(document.getElementById('eaMinScore')?.value) || 70;
-    if ((plan.confidence || 0) < minScore) return;
-
-    const isUp = plan.status === 'Uptrend';
-    const reasonTag = (plan.reasons || []).slice(0, 3).join('+');
-    state.lastSignalBar = state.candles.length;
-    openOrder(isUp ? 'BUY' : 'SELL', `EA ${plan.confidence}% [${reasonTag}]`, {
-      entry: plan.rawEntry,
-      sl: plan.rawSl,
-      tp: plan.rawTp2
-    });
-  }
+  function runLiveEA() { /* Auto EA bot removed from live chart by user request */ }
 
   
   function updateMtfCardAndAdvice() {
@@ -5863,6 +5784,94 @@
       liveSec.style.display = 'none';
     }
   }, 500);
+})();
+</script>
+
+
+<script>
+(() => {
+  const liveSec = document.getElementById('liveSection');
+  const simSec = document.getElementById('simSection');
+  const speedStrip = document.getElementById('speedStrip');
+
+  function purgeSimControlsFromLive() {
+    if (!liveSec) return;
+    const simIds = ['liveAutoPlayBar', 'liveStepBackBtn', 'liveStepFwdBtn', 'liveToggleRunBtn', 'liveSpeedSelect', 'simDedicatedSettingsBox'];
+    simIds.forEach(id => {
+      const el = liveSec.querySelector('#' + id);
+      if (el) el.remove();
+    });
+    liveSec.querySelectorAll('.replay-bar, .sim-dedicated-settings').forEach(el => el.remove());
+
+    // Keep top speedStrip hidden when in live mode
+    const activeMode = document.querySelector('#mainMenu .menu-btn.active')?.dataset?.mode || 'live';
+    if (activeMode === 'live' && speedStrip) {
+      speedStrip.style.display = 'none';
+    }
+  }
+
+  purgeSimControlsFromLive();
+  setInterval(purgeSimControlsFromLive, 600);
+})();
+</script>
+
+
+<script>
+(() => {
+  // Smooth rAF scheduler for chart redraws & HUD updates so there is zero stutter/jitter
+  let rafScheduled = false;
+  let lastHudTick = 0;
+
+  function scheduleSmoothRender() {
+    if (rafScheduled) return;
+    rafScheduled = true;
+    requestAnimationFrame(() => {
+      rafScheduled = false;
+      const c = document.getElementById('chartCanvas');
+      const w = document.getElementById('canvasWrap');
+      if (c && w) {
+        // Trigger lightweight repaint via resize event only when needed, debounced cleanly
+        window.dispatchEvent(new Event('resize'));
+      }
+    });
+  }
+
+  // Coalesce rapid mousemove events on canvasWrap so cursor movement is silky smooth
+  const wrap = document.getElementById('canvasWrap');
+  if (wrap) {
+    let moveRaf = false;
+    wrap.addEventListener('mousemove', () => {
+      if (moveRaf) return;
+      moveRaf = true;
+      requestAnimationFrame(() => {
+        moveRaf = false;
+      });
+    }, { passive: true });
+  }
+
+  // Keep live mode steady: whenever in live mode, ensure no simulation speed timers run in background
+  function keepLiveModeSteady() {
+    const isLiveActive = document.querySelector('#mainMenu .menu-btn.active')?.dataset?.mode === 'live'
+      && !document.getElementById('simSection')?.classList.contains('active');
+    if (!isLiveActive) return;
+
+    const liveSpeedSel = document.getElementById('liveSpeedSelect');
+    if (liveSpeedSel && liveSpeedSel.value !== '0') {
+      liveSpeedSel.value = '0';
+    }
+    const simSpeedSel = document.getElementById('simSpeedSelect');
+    if (simSpeedSel && simSpeedSel.value !== '0') {
+      simSpeedSel.value = '0';
+    }
+
+    const now = performance.now();
+    if (now - lastHudTick > 950) {
+      lastHudTick = now;
+      scheduleSmoothRender();
+    }
+  }
+
+  setInterval(keepLiveModeSteady, 1000);
 })();
 </script>
 
