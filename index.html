@@ -139,6 +139,7 @@
     border-radius: 6px;
     padding: 2px;
     border: 1px solid var(--border);
+    flex-shrink: 0;
   }
   .tf-btn {
     background: transparent;
@@ -149,6 +150,7 @@
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
+    white-space: nowrap;
   }
   .tf-btn.active { background: var(--blue); color: #fff; }
 
@@ -162,6 +164,7 @@
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    flex-shrink: 0;
   }
   .ind-btn.on {
     border-color: var(--gold);
@@ -194,10 +197,10 @@
     gap: 8px;
     font-size: 11px;
     font-family: monospace;
-    background: rgba(11, 14, 20, 0.78);
+    background: rgba(11, 14, 20, 0.82);
     padding: 4px 8px;
     border-radius: 6px;
-    border: 1px solid rgba(37, 46, 66, 0.7);
+    border: 1px solid rgba(37, 46, 66, 0.75);
     pointer-events: none;
   }
   .canvas-wrap {
@@ -460,7 +463,10 @@
       <button class="tf-btn" data-tf="M1">M1</button>
       <button class="tf-btn active" data-tf="M5">M5</button>
       <button class="tf-btn" data-tf="M15">M15</button>
+      <button class="tf-btn" data-tf="M30">M30</button>
       <button class="tf-btn" data-tf="H1">H1</button>
+      <button class="tf-btn" data-tf="H4">H4</button>
+      <button class="tf-btn" data-tf="D1">D</button>
     </div>
     <button class="ind-btn on" data-ind="ribbon">Trend Ribbon</button>
     <button class="ind-btn on" data-ind="smc">BOS / ChoCh</button>
@@ -548,7 +554,7 @@
             <input type="number" id="eaRibbonLen" value="21" step="1" min="5" max="100" />
           </div>
         </div>
-        <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำอัตโนมัติตามคู่เงิน</button>
+        <button class="preset-btn" id="applyPresetBtn">ตั้งค่าแนะนำอัตโนมัติตามคู่เงิน & TF</button>
       </div>
 
       <!-- Manual Trade -->
@@ -591,10 +597,21 @@
     'USD/JPY': { base: 153.420, dec: 3, point: 0.01, vol: 0.045, lotVal: 1000, sl: 25, tp: 30, trail: 15, spread: 0.015 }
   };
 
+  const TIMEFRAMES = {
+    'M1':  { label: '1',   mins: 1,    volMult: 0.45, slMult: 0.55, seed: 11 },
+    'M5':  { label: '5',   mins: 5,    volMult: 1.00, slMult: 1.00, seed: 22 },
+    'M15': { label: '15',  mins: 15,   volMult: 1.65, slMult: 1.45, seed: 33 },
+    'M30': { label: '30',  mins: 30,   volMult: 2.30, slMult: 1.90, seed: 44 },
+    'H1':  { label: '60',  mins: 60,   volMult: 3.20, slMult: 2.50, seed: 55 },
+    'H4':  { label: '240', mins: 240,  volMult: 5.80, slMult: 4.20, seed: 66 },
+    'D1':  { label: 'D',   mins: 1440, volMult: 11.5, slMult: 7.50, seed: 77 }
+  };
+
   let state = {
     pair: 'BTC/USD',
     tf: 'M5',
     speed: 1,
+    candlesByTf: {},
     candles: [],
     indicators: { ribbon: true, smc: true, poi: true, fvg: true, sr: true, signals: true, dashboard: true },
     viewOffset: 0,
@@ -618,6 +635,10 @@
     return Number(price).toFixed(PAIRS[pair].dec);
   }
 
+  function getTfVol() {
+    return PAIRS[state.pair].vol * (TIMEFRAMES[state.tf]?.volMult || 1);
+  }
+
   function addLog(msg, color = 'var(--text-main)') {
     const t = new Date().toLocaleTimeString('th-TH', { hour12: false });
     state.logs.unshift({ t, msg, color });
@@ -625,28 +646,59 @@
     renderLogs();
   }
 
-  function generateInitialCandles(pairKey) {
+  function generateCandlesForTf(pairKey, tfKey, anchorClose = null) {
     const cfg = PAIRS[pairKey];
+    const tfCfg = TIMEFRAMES[tfKey] || TIMEFRAMES['M5'];
+    const vol = cfg.vol * tfCfg.volMult;
+    const count = 180;
     const list = [];
-    let price = cfg.base * 0.965;
-    let trend = -1;
-    for (let i = 0; i < 180; i++) {
-      if (i === 55) trend = 1;
-      if (i === 95) trend = -1;
-      if (i === 125) trend = 1;
-      const drift = trend * cfg.vol * (0.28 + Math.random() * 0.35);
+    let price = (anchorClose || cfg.base) * (1 - 0.025 * Math.min(2.5, Math.sqrt(tfCfg.volMult)));
+    let trend = tfCfg.seed % 2 === 0 ? -1 : 1;
+    const stepMs = tfCfg.mins * 60000;
+
+    for (let i = 0; i < count; i++) {
+      if (i === 48) trend *= -1;
+      if (i === 92) trend *= -1;
+      if (i === 132) trend = 1;
+      const drift = trend * vol * (0.26 + Math.random() * 0.34);
       const open = price;
-      const close = open + drift + (Math.random() - 0.5) * cfg.vol * 1.4;
-      const high = Math.max(open, close) + Math.random() * cfg.vol * 0.85;
-      const low = Math.min(open, close) - Math.random() * cfg.vol * 0.85;
-      list.push({ open, high, low, close, time: Date.now() - (180 - i) * 300000 });
+      const close = Math.max(cfg.point * 10, open + drift + (Math.random() - 0.5) * vol * 1.45);
+      const high = Math.max(open, close) + Math.random() * vol * 0.85;
+      const low = Math.min(open, close) - Math.random() * vol * 0.85;
+      list.push({ open, high, low, close, time: Date.now() - (count - i) * stepMs });
       price = close;
+    }
+
+    if (anchorClose !== null) {
+      const shift = anchorClose - list[list.length - 1].close;
+      for (let i = 0; i < list.length; i++) {
+        list[i].open += shift;
+        list[i].high += shift;
+        list[i].low += shift;
+        list[i].close += shift;
+      }
     }
     return list;
   }
 
+  function ensurePairTfCandles(pairKey, tfKey) {
+    if (!state.candlesByTf[pairKey]) state.candlesByTf[pairKey] = {};
+    const currentClose = state.candles.length ? state.candles[state.candles.length - 1].close : null;
+    if (!state.candlesByTf[pairKey][tfKey]) {
+      state.candlesByTf[pairKey][tfKey] = generateCandlesForTf(pairKey, tfKey, currentClose);
+    } else if (currentClose !== null) {
+      const arr = state.candlesByTf[pairKey][tfKey];
+      const last = arr[arr.length - 1];
+      last.close = currentClose;
+      last.high = Math.max(last.high, currentClose);
+      last.low = Math.min(last.low, currentClose);
+    }
+    state.candles = state.candlesByTf[pairKey][tfKey];
+  }
+
   function analyzeMarket(candles) {
     const len = candles.length;
+    const vol = getTfVol();
     const ribbonLen = Math.max(5, parseInt(document.getElementById('eaRibbonLen').value) || 21);
     const emaFast = [], emaSlow = [], upperBand = [], lowerBand = [];
     const kF = 2 / (Math.max(5, Math.floor(ribbonLen * 0.6)) + 1);
@@ -656,7 +708,7 @@
       const c = candles[i].close;
       emaFast[i] = i === 0 ? c : c * kF + emaFast[i - 1] * (1 - kF);
       emaSlow[i] = i === 0 ? c : c * kS + emaSlow[i - 1] * (1 - kS);
-      const spread = Math.abs(emaFast[i] - emaSlow[i]) * 1.8 + PAIRS[state.pair].vol * 2.2;
+      const spread = Math.abs(emaFast[i] - emaSlow[i]) * 1.8 + vol * 2.2;
       upperBand[i] = Math.max(emaFast[i], emaSlow[i]) + spread;
       lowerBand[i] = Math.min(emaFast[i], emaSlow[i]) - spread;
     }
@@ -722,7 +774,7 @@
     for (let i = len - 95; i < len - 4; i++) {
       if (i < 2) continue;
       const body = Math.abs(candles[i + 1].close - candles[i + 1].open);
-      if (body > PAIRS[state.pair].vol * 1.15) {
+      if (body > vol * 1.15) {
         const isBull = candles[i + 1].close > candles[i + 1].open;
         pois.push({
           idx: i,
@@ -751,7 +803,6 @@
           if (i + 5 < len) markers.push({ idx: i + 5, type: 'TP', label: 'Tp1', price: candles[i + 5].low });
         }
       }
-      // POI retest 'B'
       const hitPoi = pois.find(p => p.dir === 1 && p.idx < i - 3 && candles[i].low <= p.top && candles[i].close >= p.bottom);
       if (hitPoi && i % 6 === 0) {
         markers.push({ idx: i, type: 'POI_B', price: candles[i].low });
@@ -761,8 +812,11 @@
     // Update Dashboard Plan
     const last = candles[len - 1];
     const isUp = emaFast[len - 1] >= emaSlow[len - 1];
-    const step = PAIRS[state.pair].tp * PAIRS[state.pair].point;
-    const slDist = PAIRS[state.pair].sl * PAIRS[state.pair].point;
+    const slPts = parseFloat(document.getElementById('eaSL').value) || PAIRS[state.pair].sl;
+    const tpPts = parseFloat(document.getElementById('eaTP').value) || PAIRS[state.pair].tp;
+    const step = tpPts * PAIRS[state.pair].point;
+    const slDist = slPts * PAIRS[state.pair].point;
+
     state.latestPlan = isUp
       ? {
           side: 'BUY',
@@ -784,7 +838,7 @@
         };
 
     const badge = document.getElementById('trendBadge');
-    badge.textContent = state.latestPlan.status;
+    badge.textContent = `${state.tf} • ${state.latestPlan.status}`;
     badge.style.background = isUp ? 'var(--green-dim)' : 'var(--red-dim)';
     badge.style.color = isUp ? 'var(--green)' : 'var(--red)';
 
@@ -815,17 +869,19 @@
     if (!candles.length) return;
     const analysis = analyzeMarket(candles);
 
-    const visibleCount = Math.max(20, Math.floor(plotW / state.candleWidth));
+    // เว้นระยะขอบขวาอัตโนมัติเมื่อเปิด Dashboard เพื่อไม่ให้ตารางบังแท่งเทียนล่าสุด
+    const rightPadPx = state.indicators.dashboard ? (isMobile ? 124 : 154) : 18;
+    const usablePlotW = Math.max(120, plotW - rightPadPx);
+    const visibleCount = Math.max(18, Math.floor(usablePlotW / state.candleWidth));
     const endIdx = Math.max(visibleCount, candles.length - Math.floor(state.viewOffset));
     const startIdx = Math.max(0, endIdx - visibleCount);
-    const slice = candles.slice(startIdx, endIdx);
 
     let minP = Infinity, maxP = -Infinity;
     for (let i = startIdx; i < endIdx; i++) {
       minP = Math.min(minP, candles[i].low, analysis.lowerBand[i]);
       maxP = Math.max(maxP, candles[i].high, analysis.upperBand[i]);
     }
-    const pad = (maxP - minP) * 0.12 || PAIRS[state.pair].vol;
+    const pad = (maxP - minP) * 0.12 || getTfVol();
     minP -= pad;
     maxP += pad;
 
@@ -841,13 +897,14 @@
     }
 
     // Watermark
+    const tfDisplay = TIMEFRAMES[state.tf]?.label || state.tf;
     ctx.save();
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
-    ctx.font = `900 ${isMobile ? 28 : 54}px sans-serif`;
+    ctx.fillStyle = 'rgba(255,255,255,0.038)';
+    ctx.font = `900 ${isMobile ? 28 : 52}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(`${state.pair.replace('/', '')}, ${state.tf.replace('M', '')}`, plotW * 0.45, plotH * 0.45);
-    ctx.font = `700 ${isMobile ? 14 : 22}px sans-serif`;
-    ctx.fillText('PUROnGSMC-EA', plotW * 0.45, plotH * 0.54);
+    ctx.fillText(`${state.pair.replace('/', '')}, ${tfDisplay}`, usablePlotW * 0.48, plotH * 0.46);
+    ctx.font = `700 ${isMobile ? 13 : 20}px sans-serif`;
+    ctx.fillText(`PUROnGSMC-EA (${state.tf})`, usablePlotW * 0.48, plotH * 0.55);
     ctx.restore();
 
     // S/R Zones
@@ -904,7 +961,6 @@
         ctx.closePath();
         ctx.fill();
       }
-      // Outer bands
       [analysis.upperBand, analysis.lowerBand].forEach(band => {
         ctx.strokeStyle = 'rgba(226, 232, 240, 0.45)';
         ctx.lineWidth = 1.3;
@@ -936,7 +992,6 @@
         ctx.restore();
       });
 
-      // Top / Bottom tags
       analysis.swings.forEach((sw, idx) => {
         if (sw.idx < startIdx || sw.idx > endIdx || idx % 2 !== 0) return;
         const x = xOf(sw.idx);
@@ -1058,28 +1113,28 @@
     ctx.font = 'bold 10px monospace';
     ctx.fillText(fmt(lastC.close), plotW + 4, yLast + 3);
 
-    // Top-Right Signal & Target Dashboard
+    // Compact Top-Right Signal & Target Dashboard
     if (state.indicators.dashboard) {
-      const dw = isMobile ? 128 : 168;
-      const rh = isMobile ? 14 : 16;
-      const dx = plotW - dw - 6;
-      const dy = 8;
+      const dw = isMobile ? 114 : 140;
+      const rh = isMobile ? 12 : 13;
+      const dx = plotW - dw - 5;
+      const dy = 6;
       const plan = state.latestPlan;
       const isBuy = plan.side === 'BUY';
 
       const rows = [
         { k: 'Long-Buy', v: 'Value', bg: '#16a34a', fg: '#fff', bold: true },
-        { k: 'Entry', v: isBuy ? plan.entry : 'NaN', bg: '#181f2e', fg: '#4ade80' },
-        { k: 'TP1', v: isBuy ? plan.tp1 : 'NaN', bg: '#141a26', fg: '#4ade80' },
-        { k: 'TP2', v: isBuy ? plan.tp2 : 'NaN', bg: '#181f2e', fg: '#4ade80' },
-        { k: 'TP3', v: isBuy ? plan.tp3 : 'NaN', bg: '#141a26', fg: '#4ade80' },
-        { k: 'SL', v: isBuy ? plan.sl : 'NaN', bg: '#181f2e', fg: '#f87171' },
+        { k: 'Entry', v: isBuy ? plan.entry : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
+        { k: 'TP1', v: isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP2', v: isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
+        { k: 'TP3', v: isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'SL', v: isBuy ? plan.sl : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
         { k: 'Short-Sell', v: 'Value', bg: '#dc2626', fg: '#fff', bold: true },
-        { k: 'Entry', v: !isBuy ? plan.entry : 'NaN', bg: '#181f2e', fg: '#f87171' },
-        { k: 'TP1', v: !isBuy ? plan.tp1 : 'NaN', bg: '#141a26', fg: '#4ade80' },
-        { k: 'TP2', v: !isBuy ? plan.tp2 : 'NaN', bg: '#181f2e', fg: '#4ade80' },
-        { k: 'TP3', v: !isBuy ? plan.tp3 : 'NaN', bg: '#141a26', fg: '#4ade80' },
-        { k: 'SL', v: !isBuy ? plan.sl : 'NaN', bg: '#181f2e', fg: '#f87171' },
+        { k: 'Entry', v: !isBuy ? plan.entry : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
+        { k: 'TP1', v: !isBuy ? plan.tp1 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'TP2', v: !isBuy ? plan.tp2 : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#4ade80' },
+        { k: 'TP3', v: !isBuy ? plan.tp3 : 'NaN', bg: 'rgba(20,26,38,0.92)', fg: '#4ade80' },
+        { k: 'SL', v: !isBuy ? plan.sl : 'NaN', bg: 'rgba(24,31,46,0.92)', fg: '#f87171' },
         { k: 'Status', v: plan.status, bg: '#2563eb', vBg: isBuy ? '#16a34a' : '#dc2626', fg: '#fff', bold: true },
         { k: 'System', v: 'PUROnGSMC-EA', bg: '#311042', fg: '#e9d5ff', bold: true }
       ];
@@ -1087,25 +1142,42 @@
       rows.forEach((r, idx) => {
         const y = dy + idx * rh;
         ctx.fillStyle = r.bg;
-        ctx.fillRect(dx, y, dw * 0.48, rh);
+        ctx.fillRect(dx, y, dw * 0.46, rh);
         ctx.fillStyle = r.vBg || r.bg;
-        ctx.fillRect(dx + dw * 0.48, y, dw * 0.52, rh);
-        ctx.strokeStyle = '#2d3748';
+        ctx.fillRect(dx + dw * 0.46, y, dw * 0.54, rh);
+        ctx.strokeStyle = 'rgba(45,55,72,0.85)';
         ctx.strokeRect(dx, y, dw, rh);
 
-        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 8.5 : 10}px sans-serif`;
+        ctx.font = `${r.bold ? 'bold ' : ''}${isMobile ? 8 : 9}px sans-serif`;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#fff';
-        ctx.fillText(r.k, dx + dw * 0.24, y + rh - 4);
+        ctx.fillText(r.k, dx + dw * 0.23, y + rh - 3);
         ctx.fillStyle = r.fg;
-        ctx.fillText(r.v, dx + dw * 0.74, y + rh - 4);
+        ctx.fillText(r.v, dx + dw * 0.73, y + rh - 3);
       });
+    }
+
+    // Bottom Time Axis
+    ctx.fillStyle = '#0e131d';
+    ctx.fillRect(0, plotH, plotW, bottomAxisH);
+    ctx.strokeStyle = '#252e42';
+    ctx.beginPath(); ctx.moveTo(0, plotH); ctx.lineTo(plotW, plotH); ctx.stroke();
+    ctx.fillStyle = '#8b98b2';
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    const stepBar = Math.max(8, Math.floor(visibleCount / 5));
+    for (let i = startIdx + 4; i < endIdx - 2; i += stepBar) {
+      const d = new Date(candles[i].time);
+      const lbl = state.tf === 'D1'
+        ? `${d.getDate()}/${d.getMonth() + 1}`
+        : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      ctx.fillText(lbl, xOf(i), plotH + 14);
     }
 
     // Update OHLC HUD
     const targetC = (state.hoverIdx >= startIdx && state.hoverIdx < endIdx) ? candles[state.hoverIdx] : lastC;
     document.getElementById('ohlcHud').innerHTML =
-      `<b>${state.pair}</b> (${state.tf}) ` +
+      `<b>${state.pair}</b> <span style="color:var(--gold);font-weight:800">[${state.tf}]</span> ` +
       `O:<span>${fmt(targetC.open)}</span> H:<span>${fmt(targetC.high)}</span> ` +
       `L:<span>${fmt(targetC.low)}</span> C:<span style="color:${targetC.close>=targetC.open?'var(--green)':'var(--red)'}">${fmt(targetC.close)}</span>`;
   }
@@ -1130,7 +1202,7 @@
       tp,
       source
     });
-    addLog(`[${source}] เปิด ${side} ${state.pair} (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
+    addLog(`[${source}] เปิด ${side} ${state.pair} [${state.tf}] (${lot} Lot) @ ${fmt(entry)}`, side === 'BUY' ? 'var(--green)' : 'var(--red)');
     updateAccountUI();
   }
 
@@ -1162,7 +1234,6 @@
       const pnl = (diff / cfg.point) * (p.lot * (cfg.lotVal * cfg.point));
       floatPnl += pnl;
 
-      // Trailing stop
       if (trailPts > 0 && diff > trailPts * cfg.point * 1.2) {
         if (p.side === 'BUY') p.sl = Math.max(p.sl, cur - trailPts * cfg.point);
         else p.sl = Math.min(p.sl, cur + trailPts * cfg.point);
@@ -1213,18 +1284,21 @@
 
   function stepMarket() {
     const cfg = PAIRS[state.pair];
+    const tfCfg = TIMEFRAMES[state.tf] || TIMEFRAMES['M5'];
+    const vol = cfg.vol * tfCfg.volMult;
     const last = state.candles[state.candles.length - 1];
     const bias = state.latestPlan.status === 'Uptrend' ? 0.08 : -0.08;
-    const move = (Math.random() - 0.5 + bias) * cfg.vol * 0.9;
+    const move = (Math.random() - 0.5 + bias) * vol * 0.85;
     const nextClose = Math.max(cfg.point * 10, last.close + move);
 
-    if (Math.random() < 0.25) {
+    const newBarChance = Math.max(0.06, 0.28 / Math.sqrt(tfCfg.volMult));
+    if (Math.random() < newBarChance) {
       state.candles.push({
         open: last.close,
-        high: Math.max(last.close, nextClose) + Math.random() * cfg.vol * 0.3,
-        low: Math.min(last.close, nextClose) - Math.random() * cfg.vol * 0.3,
+        high: Math.max(last.close, nextClose) + Math.random() * vol * 0.3,
+        low: Math.min(last.close, nextClose) - Math.random() * vol * 0.3,
         close: nextClose,
-        time: Date.now()
+        time: last.time + tfCfg.mins * 60000
       });
       if (state.candles.length > 260) state.candles.shift();
       runEA();
@@ -1265,12 +1339,31 @@
     }).join('');
   }
 
-  function applyPairPreset() {
+  function applyPairPreset(silent = false) {
     const cfg = PAIRS[state.pair];
-    document.getElementById('eaSL').value = cfg.sl;
-    document.getElementById('eaTP').value = cfg.tp;
-    document.getElementById('eaTrail').value = cfg.trail;
-    addLog(`ปรับค่าแนะนำสำหรับ ${state.pair} (SL:${cfg.sl} / TP:${cfg.tp})`, 'var(--blue)');
+    const mult = TIMEFRAMES[state.tf]?.slMult || 1;
+    const sl = Math.max(5, Math.round(cfg.sl * mult));
+    const tp = Math.max(5, Math.round(cfg.tp * mult));
+    const trail = Math.max(3, Math.round(cfg.trail * mult));
+    document.getElementById('eaSL').value = sl;
+    document.getElementById('eaTP').value = tp;
+    document.getElementById('eaTrail').value = trail;
+    if (!silent) {
+      addLog(`ปรับค่าแนะนำสำหรับ ${state.pair} [${state.tf}] (SL:${sl} / TP:${tp})`, 'var(--blue)');
+    }
+  }
+
+  function switchTimeframe(newTf) {
+    if (!TIMEFRAMES[newTf] || state.tf === newTf) return;
+    state.tf = newTf;
+    document.querySelectorAll('.tf-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tf === newTf);
+    });
+    ensurePairTfCandles(state.pair, newTf);
+    state.viewOffset = 0;
+    applyPairPreset(true);
+    addLog(`เปลี่ยน Timeframe เป็น ${newTf}`, 'var(--gold)');
+    renderChart();
   }
 
   // Event Bindings
@@ -1278,7 +1371,8 @@
     const btn = e.target.closest('.pair-btn');
     if (!btn) return;
     state.pair = btn.dataset.pair;
-    state.candles = generateInitialCandles(state.pair);
+    state.candles = [];
+    ensurePairTfCandles(state.pair, state.tf);
     state.viewOffset = 0;
     applyPairPreset();
     updatePairStrip();
@@ -1293,13 +1387,8 @@
     });
   });
 
-  document.getElementById('tfGroup').addEventListener('click', e => {
-    const btn = e.target.closest('.tf-btn');
-    if (!btn) return;
-    document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-    state.tf = btn.dataset.tf;
-    renderChart();
+  document.querySelectorAll('.tf-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTimeframe(btn.dataset.tf));
   });
 
   document.querySelectorAll('.ind-btn').forEach(btn => {
@@ -1318,7 +1407,7 @@
     addLog(state.eaActive ? 'เปิดใช้งานบอท PUROnGSMC-EA อัตโนมัติ' : 'หยุดการทำงานบอท PUROnGSMC-EA', state.eaActive ? 'var(--green)' : 'var(--gold)');
   });
 
-  document.getElementById('applyPresetBtn').addEventListener('click', applyPairPreset);
+  document.getElementById('applyPresetBtn').addEventListener('click', () => applyPairPreset(false));
   document.getElementById('manualBuy').addEventListener('click', () => openOrder('BUY', 'Manual'));
   document.getElementById('manualSell').addEventListener('click', () => openOrder('SELL', 'Manual'));
 
@@ -1393,9 +1482,9 @@
   window.addEventListener('resize', renderChart);
 
   // Init
-  state.candles = generateInitialCandles('BTC/USD');
+  ensurePairTfCandles('BTC/USD', 'M5');
   updatePairStrip();
-  addLog('เริ่มต้นระบบ PUROnGSMC-EA พร้อมใช้งานทุกอุปกรณ์', 'var(--green)');
+  addLog('เริ่มต้นระบบ PUROnGSMC-EA (รองรับ M1, M5, M15, M30, H1, H4, D)', 'var(--green)');
   renderChart();
 
   setInterval(() => {
