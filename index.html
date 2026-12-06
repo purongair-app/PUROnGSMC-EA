@@ -1741,7 +1741,7 @@
       }
       state.candles = store[state.pair][state.tf];
       fetchBrokerApiCandles(state.pair, state.tf, false);
-      connectLiveWebSocket(state.pair, state.tf);
+      if (typeof connectLiveWebSocket === 'function') connectLiveWebSocket(state.pair, state.tf);
     } else {
       if (!store[state.pair][state.tf]) {
         const liveRef = state.liveCandles[state.pair]?.[state.tf];
@@ -1765,7 +1765,7 @@
   function analyzeMarket(candles) {
     const len = candles.length;
     const vol = getTfVol();
-    const ribbonLen = Math.max(5, parseInt(document.getElementById('eaRibbonLen').value) || 21);
+    const ribbonLen = Math.max(5, parseInt((document.getElementById('eaRibbonLen')?.value ?? 21)) || 21);
     const emaFast = [], emaSlow = [], upperBand = [], lowerBand = [], atrArr = [];
     const kF = 2 / (Math.max(5, Math.floor(ribbonLen * 0.6)) + 1);
     const kS = 2 / (ribbonLen + 1);
@@ -1937,7 +1937,7 @@
     }
 
     // Dynamic Structural + ATR Stop Loss & Multi-Tiered Risk:Reward TP1 (1.5R), TP2 (2.5R), TP3 (4.0R)
-    const userSlPts = parseFloat(document.getElementById('eaSL').value) || PAIRS[state.pair].sl;
+    const userSlPts = parseFloat((document.getElementById('eaSL')?.value ?? PAIRS[state.pair].sl)) || PAIRS[state.pair].sl;
     const minSlDist = Math.max(userSlPts * PAIRS[state.pair].point, curAtr * 1.45);
     let rawSl = isUp ? (optimalEntry - minSlDist) : (optimalEntry + minSlDist);
     if (isUp && activeOb && activeOb.bottom < optimalEntry && (optimalEntry - activeOb.bottom) <= curAtr * 2.5) {
@@ -2750,8 +2750,8 @@
     const cfg = PAIRS[state.pair];
     const last = state.candles[state.candles.length - 1].close;
     const lot = customOrder?.lot || Math.max(0.01, parseFloat(document.getElementById('eaLot').value) || 0.1);
-    const slPts = parseFloat(document.getElementById('eaSL').value) || cfg.sl;
-    const tpPts = parseFloat(document.getElementById('eaTP').value) || cfg.tp;
+    const slPts = parseFloat((document.getElementById('eaSL')?.value ?? PAIRS[state.pair].sl)) || cfg.sl;
+    const tpPts = parseFloat((document.getElementById('eaTP')?.value ?? PAIRS[state.pair].tp)) || cfg.tp;
 
     const dynSpread = getCustomSpreadPrice(state.pair);
     const entry = customOrder?.entry || (side === 'BUY' ? last + dynSpread : last);
@@ -2810,7 +2810,7 @@
     const acc = getAcc();
     let floatPnl = 0;
     const cur = state.candles[state.candles.length - 1]?.close || 0;
-    const trailPts = parseFloat(document.getElementById('eaTrail').value) || 0;
+    const trailPts = parseFloat((document.getElementById('eaTrail')?.value ?? PAIRS[state.pair].trail)) || 0;
 
     [...acc.positions].forEach(p => {
       if (p.pair !== state.pair) return;
@@ -3106,9 +3106,9 @@
     const sl = Math.max(5, Math.round(cfg.sl * mult));
     const tp = Math.max(5, Math.round(cfg.tp * mult));
     const trail = Math.max(3, Math.round(cfg.trail * mult));
-    document.getElementById('eaSL').value = sl;
-    document.getElementById('eaTP').value = tp;
-    document.getElementById('eaTrail').value = trail;
+    (document.getElementById('eaSL')?.value ?? PAIRS[state.pair].sl) = sl;
+    (document.getElementById('eaTP')?.value ?? PAIRS[state.pair].tp) = tp;
+    (document.getElementById('eaTrail')?.value ?? PAIRS[state.pair].trail) = trail;
     if (!silent) {
       addLog(`ปรับค่าแนะนำสำหรับ ${state.pair} [${state.tf}] (SL:${sl} / TP:${tp})`, 'var(--blue)');
     }
@@ -3138,7 +3138,7 @@
 
   document.getElementById('syncApiBtn').addEventListener('click', () => {
     fetchBrokerApiCandles(state.pair, state.tf, false);
-      connectLiveWebSocket(state.pair, state.tf);
+      if (typeof connectLiveWebSocket === 'function') connectLiveWebSocket(state.pair, state.tf);
   });
 
   document.getElementById('brokerProvider').addEventListener('change', () => {
@@ -3149,7 +3149,7 @@
     } else {
       if (mt5BridgeWs) { try { mt5BridgeWs.close(); } catch(e){} mt5BridgeWs = null; }
       fetchBrokerApiCandles(state.pair, state.tf, false);
-      connectLiveWebSocket(state.pair, state.tf);
+      if (typeof connectLiveWebSocket === 'function') connectLiveWebSocket(state.pair, state.tf);
     }
   });
 
@@ -3334,7 +3334,7 @@
       showToast('🔄 กำลังรีเฟรชข้อมูลกราฟจาก Broker API...', 'var(--blue)');
       await fetchBrokerApiCandles(state.pair, state.tf, false);
       if (typeof connectLiveWebSocket === 'function') {
-        connectLiveWebSocket(state.pair, state.tf);
+        if (typeof connectLiveWebSocket === 'function') connectLiveWebSocket(state.pair, state.tf);
       }
       renderChart();
       showToast(`✅ รีเฟรชกราฟสด ${state.pair} [${state.tf}] เรียบร้อย`, 'var(--green)');
@@ -3534,6 +3534,7 @@
     }
   }, { passive: true });
 
+  window.__forceRedrawChart = renderChart;
   window.addEventListener('resize', renderChart);
 
   
@@ -3552,7 +3553,7 @@
   // Init
   ensureActiveCandles();
   syncIuxSpreadPreset();
-  connectLiveWebSocket(state.pair, state.tf);
+  if (typeof connectLiveWebSocket === 'function') connectLiveWebSocket(state.pair, state.tf);
   updatePairStrip();
     updateMtfCardAndAdvice();
   renderNotebook();
@@ -5428,7 +5429,7 @@
   let lastRenderTime = 0;
   const origDispatch = window.dispatchEvent.bind(window);
   window.dispatchEvent = function(ev) {
-    if (ev && ev.type === 'resize') {
+    if (ev && ev.type === 'resize' && !window.__bypassResizeThrottle) {
       const now = performance.now();
       if (now - lastRenderTime < 90) {
         return true;
@@ -5902,6 +5903,27 @@
   cleanLiveChartView();
   document.getElementById('mainMenu')?.addEventListener('click', () => setTimeout(cleanLiveChartView, 30));
   setInterval(cleanLiveChartView, 500);
+})();
+</script>
+
+
+<script>
+(() => {
+  function recoverChartIfBlank() {
+    const c = document.getElementById('chartCanvas');
+    const w = document.getElementById('canvasWrap');
+    if (!c || !w) return;
+    const rect = w.getBoundingClientRect();
+    if (rect.width > 50 && rect.height > 50) {
+      if (typeof window.__forceRedrawChart === 'function') {
+        window.__forceRedrawChart();
+      } else {
+        window.dispatchEvent(new Event('resize'));
+      }
+    }
+  }
+  setTimeout(recoverChartIfBlank, 400);
+  setTimeout(recoverChartIfBlank, 1200);
 })();
 </script>
 
